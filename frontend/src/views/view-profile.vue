@@ -44,7 +44,11 @@
           <BigButton id="submit-button" type="primary" @click="handleSubmit">
             Créer mon compte
           </BigButton>
-          <BigButton id="login-button" type="secondary">
+          <BigButton
+            id="login-button"
+            type="secondary"
+            @click="console.log('Navigating to login page...')"
+          >
             J'ai déjà un compte
           </BigButton>
         </div>
