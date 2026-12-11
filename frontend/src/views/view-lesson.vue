@@ -28,6 +28,15 @@
         <div class="lesson-copy">
           <p class="focus-label">Découvre le signe :</p>
           <h1 class="word-title">{{ currentWord?.string }}</h1>
+          <div class="skip-button">
+            <BigButton
+              v-if="currentWordIndex < lesson.words.length - 1"
+              id="skip-button"
+              type="secondary"
+              @click="continueAfterSuccess"
+              >Passer</BigButton
+            >
+          </div>
         </div>
       </div>
 
@@ -306,6 +315,16 @@ onMounted(() => {
 
 .lesson-actions.single-action :deep(.button) {
   flex: 0 0 auto;
+}
+
+.skip-button {
+  position: absolute;
+  align-self: flex-end;
+  margin-top: 8px;
+  button {
+    padding: 12px;
+    width: 140px;
+  }
 }
 
 @media (max-width: 420px) {
