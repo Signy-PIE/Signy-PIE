@@ -5,5 +5,3 @@ backend/venv
 **/*.pyc
 node_modules
 .git
-.env
-.env.*
