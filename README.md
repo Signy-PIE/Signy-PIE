@@ -167,7 +167,8 @@ Base URL : `http://localhost:8000`
 | Méthode | Route | Description |
 |---------|-------|-------------|
 | `GET` | `/videos` | Liste toutes les vidéos |
-| `GET` | `/videos/{video_id}` | Détail d'une vidéo |
+| `GET` | `/videos/{video_id}` | Détail d'une vidéo (`video_id` = ID du mot) |
+| `GET` | `/videos/{video_id}.mp4` | Redirige vers le fichier vidéo externe |
 
 #### Word Correspondance
 
@@ -190,7 +191,7 @@ Base URL : `http://localhost:8000`
 | `video` | `file` | Fichier `.npy` MediaPipe Holistic (shape `[T, 444]`) ou blob vidéo |
 | `expected_word` | `string` (form) | Mot attendu dans la leçon (ex. `Bonjour`) ; le backend le résout vers son label canonique |
 
-Le backend recherche le mot dans `word_corespondance` avant de valider la prédiction. Ainsi, `Bonjour` et `Merci` sont tous deux associés au label modèle `bonjour-merci`, qui est comparé au label prédit.
+Le backend recherche le mot dans `word_groups` avant de valider la prédiction. Ainsi, `Bonjour` et `Merci` sont tous deux associés au label modèle `bonjour-merci`, qui est comparé au label prédit.
 
 **Réponse 200 :**
 ```json
@@ -221,12 +222,27 @@ Le backend recherche le mot dans `word_corespondance` avant de valider la prédi
 |-------|-------------|--------|---------|
 | 0 | `age` | Âge | 1 |
 | 1 | `bonjour-merci` | Bonjour, Merci | 2, 7 |
-| 2 | `coiffeur` | Coiffeur | 3 |
+| 2 | `coiffeur` | *(aucun : pas de vidéo)* | — |
 | 3 | `habiter` | Habiter | 4 |
 | 4 | `non` | Non | 5 |
 | 5 | `prenom` | Prénom | 6 |
 
-La table `word_corespondance` fait le lien entre les labels prédits par le modèle et les mots de la base. Bonjour et Merci partagent le même signe et le label canonique `bonjour-merci`. Lors de l'analyse, le frontend transmet le mot de la leçon dans `expected_word` ; le backend résout ce mot vers son label canonique pour vérifier la prédiction.
+La table `word_groups` fait le lien entre les labels prédits par le modèle et les mots de la base. Bonjour et Merci partagent le même signe et le label canonique `bonjour-merci`. Lors de l'analyse, le frontend transmet le mot de la leçon dans `expected_word` ; le backend résout ce mot vers son label canonique pour vérifier la prédiction.
+
+---
+
+## Base de données
+
+| Table | Colonnes |
+|-------|----------|
+| `users` | `id`, `nom`, `prenom`, `email`, `password`, `lessons_done` (int[]), `creation_date`, `premium` |
+| `lessons` | `id`, `title`, `words` (int[]) |
+| `words` | `id`, `word`, `video_url`, `group_id` → `word_groups.id` |
+| `word_groups` | `id`, `trueLabel` |
+
+`group_id` est une clé étrangère : un mot appartient à un seul groupe, ou à aucun si le modèle IA ne le connaît pas.
+
+Les `int[]` contiennent des IDs. SQLite n'ayant pas de type tableau, ils y sont stockés en JSON. La base ne vérifie pas que ces IDs existent : en supprimant une leçon ou un mot, retire aussi son ID des listes.
 
 ---
 
@@ -234,28 +250,18 @@ La table `word_corespondance` fait le lien entre les labels prédits par le mod�
 
 Au démarrage, si la base est vide ou désalignée, elle est automatiquement peuplée avec :
 
-**Vidéos :**
+**Mots (`words`) :**
 
-| ID | Fichier |
-|----|---------|
-| 1 | `/videos/age.mp4` |
-| 2 | `/videos/bonjour.mp4` |
-| 3 | `/videos/coiffeur.mp4` |
-| 4 | `/videos/habiter.mp4` |
-| 5 | `/videos/non.mp4` |
-| 6 | `/videos/prenom.mp4` |
+| ID | Mot |
+|----|-----|
+| 1 | Âge |
+| 2 | Bonjour |
+| 4 | Habiter |
+| 5 | Non |
+| 6 | Prénom |
+| 7 | Merci |
 
-**Mots :**
-
-| ID | Mot | Vidéo ID |
-|----|-----|----------|
-| 1 | Âge | 1 |
-| 2 | Bonjour | 2 |
-| 3 | Coiffeur | 3 |
-| 4 | Habiter | 4 |
-| 5 | Non | 5 |
-| 6 | Prénom | 6 |
-| 7 | Merci | 2 *(même signe que Bonjour)* |
+**Lexique :** à chaque démarrage, `sync_words` ajoute les mots manquants de `backend/services/words_data.py` et met à jour leurs vidéos, sans toucher aux comptes ni aux leçons. Pour ajouter un mot, il suffit de compléter cette liste. Les vidéos sont hébergées par LSF Dico et Elix ; l'API renvoie `/videos/{id}.mp4`, qui redirige vers le fichier externe. Le modèle IA ne reconnaît toujours que ses 6 classes.
 
 **Leçons :**
 
@@ -265,13 +271,12 @@ Au démarrage, si la base est vide ou désalignée, elle est automatiquement peu
 | 2 | Les bases | Habiter, Non |
 | 3 | Les expressions utiles | Âge, Prénom |
 
-**Word Correspondance :**
+**Groupes de mots (`word_groups`) :**
 
-| ID | Label | Words (IDs) |
+| ID | trueLabel | Mots (IDs) |
 |----|-------|-------------|
 | 1 | `age` | [1] |
 | 2 | `bonjour-merci` | [2, 7] |
-| 3 | `coiffeur` | [3] |
 | 4 | `habiter` | [4] |
 | 5 | `non` | [5] |
 | 6 | `prenom` | [6] |
@@ -292,16 +297,25 @@ Signy-PIE/
 ├── docker-compose.yml          # PostgreSQL + Backend + pgAdmin
 ├── package.json                # Monorepo root
 ├── backend/
-│   ├── main.py                 # Application FastAPI, routes, seed
+│   ├── main.py                 # Démarrage FastAPI : CORS, seed, montage des routes
+│   ├── configs/
+│   │   ├── settings.py         # Variables d'environnement (CORS, auth)
+│   │   └── database.py         # Connexion DB (SQLite / PostgreSQL) et get_db
+│   ├── routes/                 # Un fichier par domaine : auth, users, lessons, words, videos...
+│   ├── services/
+│   │   ├── ai_service.py       # Chargement ONNX et prédiction
+│   │   ├── auth.py             # Mots de passe, sessions, utilisateur courant
+│   │   ├── correspondance.py   # Recherche signe → mots
+│   │   ├── seed.py             # Données de départ et ajout des mots
+│   │   ├── words_data.py       # Mots du lexique et liens vidéo
+│   │   └── serializers.py      # Modèles SQLAlchemy → schémas Pydantic
 │   ├── models.py               # Modèles SQLAlchemy
 │   ├── schemas.py              # Schémas Pydantic
-│   ├── database.py             # Connexion DB (SQLite / PostgreSQL)
-│   ├── ai_service.py           # Chargement ONNX et prédiction
+│   ├── tests/                  # Tests pytest
 │   ├── P4-SC4L.onnx            # Modèle entraîné
 │   ├── model_meta.json         # Métadonnées du modèle (classes, dims)
 │   ├── requirements.txt
-│   ├── Dockerfile
-│   └── videos/                 # Vidéos de démonstration LSF
+│   └── Dockerfile
 └── frontend/
     ├── src/
     │   ├── views/              # Pages : home, lexique, profile
