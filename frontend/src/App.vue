@@ -4,13 +4,16 @@
     <div class="content">
       <RouterView />
     </div>
-    <ViewMenu />
+    <ViewMenu v-if="!route.meta.hideMenu" />
     <InstallBanner />
   </div>
 </template>
 <script setup lang="ts">
+import { useRoute } from "vue-router"
 import ViewMenu from "./views/view-menu.vue"
 import InstallBanner from "./components/installBanner.vue"
+
+const route = useRoute()
 </script>
 <style scoped>
 .Signy-app {
@@ -41,7 +44,6 @@ import InstallBanner from "./components/installBanner.vue"
   align-items: center;
   justify-content: flex-start;
   overflow: hidden;
-  margin-bottom: 110px;
 }
 </style>
 <style>
@@ -56,7 +58,8 @@ import InstallBanner from "./components/installBanner.vue"
   align-items: center;
   justify-content: center;
   background: var(--color-lightyellow);
-  margin-bottom: 5vh;
+  /* Same fixed space under the header on every page (5vh grew too big on tall screens) */
+  margin-bottom: 20px;
 }
 input {
   background-color: var(--color-lightyellow);

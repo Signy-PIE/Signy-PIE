@@ -85,7 +85,8 @@ onMounted(fetchAllWords)
   flex-direction: column;
   align-items: center;
   gap: 10px;
-  padding: 20px 0;
+  /* No bottom padding: the shared page-header margin already spaces the list */
+  padding-top: 20px;
   flex-shrink: 0;
 }
 .word-list {
@@ -99,6 +100,11 @@ onMounted(fetchAllWords)
   overflow-x: hidden;
   overscroll-behavior-y: contain;
   -webkit-overflow-scrolling: touch;
+}
+
+/* Dark text: the page text is white by default, unreadable on the light background */
+.empty-list {
+  color: var(--color-darkpurple);
 }
 
 .letter-section {

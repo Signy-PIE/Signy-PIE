@@ -82,16 +82,21 @@ function goToSignUp() {
 </script>
 
 <style scoped>
+/* Title and form share the same centered width, so the fields don't run edge to edge on phones */
 .login-title {
   position: relative;
   z-index: 2;
   flex-shrink: 0;
-  margin-bottom: 20px;
+  width: 90%;
+  max-width: 300px;
+  margin: 0 auto 20px;
   background: var(--color-lightyellow);
 }
 
 .login-form {
-  width: 100%;
+  width: 90%;
+  max-width: 300px;
+  margin: 0 auto;
   display: flex;
   flex-direction: column;
   gap: 15px;
@@ -114,10 +119,16 @@ function goToSignUp() {
     text-align: center;
   }
 
+  /* Space between the two buttons; they go one under the other if the screen is too narrow */
   .buttons {
     display: flex;
-    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
     margin-top: 10px;
   }
+}
+
+.buttons :deep(.button) {
+  flex: 1 1 160px;
 }
 </style>

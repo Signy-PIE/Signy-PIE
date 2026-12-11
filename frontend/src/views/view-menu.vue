@@ -20,12 +20,11 @@ import { RouterLink, useRoute } from "vue-router"
 const route = useRoute()
 </script>
 <style scoped>
+/* The menu sits at the bottom of the app column (no fixed position), so pages no longer
+   need a hard-coded bottom margin to leave room for it */
 .menu {
   z-index: 2;
-  position: fixed;
-  bottom: 0;
-  left: 50%;
-  transform: translateX(-50%);
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: space-around;
@@ -35,7 +34,8 @@ const route = useRoute()
   border: 1px solid var(--color-darkpurple);
   width: 110%;
   max-width: 400px;
-  padding: 14px 12px;
+  /* Extra bottom space on phones with a home bar (iPhone) */
+  padding: 14px 12px calc(14px + env(safe-area-inset-bottom));
 }
 
 .menu-item {
@@ -71,5 +71,17 @@ const route = useRoute()
 }
 .menu-item .icon.lexique {
   mask-image: url("@/assets/icons/book.png");
+}
+
+/* Phone held sideways: little height, so the label goes next to the icon to keep the menu short */
+@media (max-height: 500px) {
+  .menu {
+    padding-top: 8px;
+    padding-bottom: calc(8px + env(safe-area-inset-bottom));
+  }
+  .menu-item {
+    flex-direction: row;
+    width: auto;
+  }
 }
 </style>

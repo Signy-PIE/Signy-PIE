@@ -209,10 +209,14 @@ onMounted(() => {
   color: var(--color-darkpurple);
 }
 
+/* 44px touch area (easier to tap) with the same 25px cross: the negative margin keeps the layout */
 .header-close {
-  width: 25px;
-  height: 25px;
-  mask-size: contain;
+  width: 44px;
+  height: 44px;
+  margin: -9.5px;
+  mask-size: 25px;
+  border: none;
+  cursor: pointer;
   mask-repeat: no-repeat;
   mask-position: center;
   background-color: var(--color-darkpurple);

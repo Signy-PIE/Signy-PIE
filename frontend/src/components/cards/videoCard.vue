@@ -159,6 +159,8 @@ defineExpose({
 .video-card {
   background-color: var(--color-lightgray);
   width: 80%;
+  /* Keeps the lesson buttons on screen on short phones */
+  max-height: 45dvh;
   border-radius: 20px;
   overflow: hidden;
   position: relative;
@@ -169,7 +171,8 @@ defineExpose({
   .media {
     width: 100%;
     height: 100%;
-    object-fit: cover;
+    /* Shows the whole video when the card is shortened (no cut hands) */
+    object-fit: contain;
     &.mirrored {
       transform: scaleX(-1);
     }

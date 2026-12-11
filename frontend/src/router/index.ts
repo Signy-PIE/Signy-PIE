@@ -33,6 +33,8 @@ const router = createRouter({
       path: "/lesson/:lessonId",
       name: "lesson",
       component: () => import("../views/view-lesson.vue"),
+      // The lesson has its own close button: hiding the bottom menu leaves room for the video and buttons
+      meta: { hideMenu: true },
     },
   ],
 })

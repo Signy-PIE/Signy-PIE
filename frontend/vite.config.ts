@@ -18,6 +18,8 @@ export default defineConfig({
         lang: "fr",
         start_url: "/",
         display: "standalone",
+        // Installed app stays upright: the lesson camera layout is made for portrait
+        orientation: "portrait",
         background_color: "#110003",
         theme_color: "#110003",
         icons: [
