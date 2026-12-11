@@ -11,12 +11,12 @@ const router = createRouter({
     {
       path: "/home",
       name: "home",
-      component: () => import("../views/home.vue"),
+      component: () => import("../views/view-home.vue"),
     },
     {
       path: "/profile",
       name: "profile",
-      component: () => import("../views/profile.vue"),
+      component: () => import("../views/view-profile.vue"),
     },
     {
       path: "/login",
@@ -27,12 +27,12 @@ const router = createRouter({
     {
       path: "/lexique",
       name: "lexique",
-      component: () => import("../views/lexique.vue"),
+      component: () => import("../views/view-lexique.vue"),
     },
     {
       path: "/lesson/:lessonId",
       name: "lesson",
-      component: () => import("../views/lesson.vue"),
+      component: () => import("../views/view-lesson.vue"),
     },
   ],
 })
