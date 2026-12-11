@@ -54,6 +54,29 @@ class UserDetail(BaseModel):
     lessons_done: List[LessonListItem]
 
 
+# ── Auth ─────────────────────────────────────────────────────────────────────
+
+class AuthUser(BaseModel):
+    id: int
+    email: str
+    firstName: str
+    lastName: str
+    avatarUrl: Optional[str] = None
+    provider: str = "email"
+
+
+class AuthLoginCredentials(BaseModel):
+    email: str
+    password: str
+
+
+class AuthRegisterCredentials(BaseModel):
+    firstName: str
+    lastName: str
+    email: str
+    password: str
+
+
 # ── Video ─────────────────────────────────────────────────────────────────────
 class VideoListItem(BaseModel):
     id: int
