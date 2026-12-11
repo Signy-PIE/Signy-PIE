@@ -1,3 +1,6 @@
+# Copied from the model project: keep it identical to ease updates.
+extend-exclude = ["ai_model"]
+
 # FastAPI evaluates these in parameter defaults by design (B008).
 [lint.flake8-bugbear]
 extend-immutable-calls = ["fastapi.Depends", "fastapi.File"]
