@@ -1,8 +1,16 @@
+import base64
+import hashlib
+import hmac
+import json
+import os
+import re
+import secrets
+import time
 import unicodedata
 from pathlib import Path
 from typing import Dict, List, Optional
 
-from fastapi import Depends, FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import Cookie, Depends, FastAPI, File, Form, HTTPException, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy.orm import Session
@@ -21,6 +29,9 @@ from models import (
 )
 from schemas import (
     AIWordResponse,
+    AuthLoginCredentials,
+    AuthRegisterCredentials,
+    AuthUser,
     LessonDetail,
     LessonListItem,
     UserDetail,
@@ -36,15 +47,35 @@ from schemas import (
 
 app = FastAPI(title="Signy PIE API", version="1.0.0")
 
+cors_origins = [
+    origin.strip()
+    for origin in os.getenv(
+        "CORS_ORIGINS",
+        "http://localhost:5173,http://127.0.0.1:5173",
+    ).split(",")
+    if origin.strip()
+]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=cors_origins,
+    allow_origin_regex=r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
 predictor = VideoWordPredictor()
+
+
+AUTH_COOKIE_NAME = os.getenv("AUTH_COOKIE_NAME", "signy_session")
+AUTH_COOKIE_MAX_AGE_SECONDS = int(os.getenv("AUTH_COOKIE_MAX_AGE_SECONDS", str(60 * 60 * 24 * 7)))
+AUTH_COOKIE_SECURE = os.getenv("AUTH_COOKIE_SECURE", "false").lower() == "true"
+AUTH_SECRET = os.getenv("AUTH_SECRET", "dev-only-secret-change-me")
+
+PASSWORD_ITERATIONS = 260_000
+PASSWORD_SALT_BYTES = 16
+EMAIL_REGEX = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
 def serialize_word(word: Word) -> WordDetail:
@@ -77,6 +108,147 @@ def serialize_corespondance(item: WordCorespondance, db: Session) -> WordCorespo
         label=item.label,
         words=item.words,
         matched_words=[serialize_word(w) for w in matched],
+    )
+
+
+def serialize_auth_user(user: User) -> AuthUser:
+    return AuthUser(
+        id=user.id,
+        email=user.email,
+        firstName=user.prenom,
+        lastName=user.nom,
+        avatarUrl=None,
+        provider="email",
+    )
+
+
+def normalize_email(email: str) -> str:
+    return email.strip().lower()
+
+
+def validate_email(email: str) -> bool:
+    return bool(EMAIL_REGEX.fullmatch(email))
+
+
+def _b64url_encode(data: bytes) -> str:
+    return base64.urlsafe_b64encode(data).rstrip(b"=").decode("ascii")
+
+
+def _b64url_decode(value: str) -> bytes:
+    padding = "=" * (-len(value) % 4)
+    return base64.urlsafe_b64decode(f"{value}{padding}")
+
+
+def is_password_hash(encoded: str) -> bool:
+    return encoded.startswith("pbkdf2_sha256$")
+
+
+def hash_password(password: str) -> str:
+    salt = secrets.token_bytes(PASSWORD_SALT_BYTES)
+    digest = hashlib.pbkdf2_hmac(
+        "sha256",
+        password.encode("utf-8"),
+        salt,
+        PASSWORD_ITERATIONS,
+    )
+    return (
+        f"pbkdf2_sha256${PASSWORD_ITERATIONS}"
+        f"${_b64url_encode(salt)}${_b64url_encode(digest)}"
+    )
+
+
+def verify_password(password: str, encoded: str) -> bool:
+    try:
+        algorithm, raw_iterations, salt_b64, digest_b64 = encoded.split("$", 3)
+        if algorithm != "pbkdf2_sha256":
+            return False
+        iterations = int(raw_iterations)
+        salt = _b64url_decode(salt_b64)
+        expected_digest = _b64url_decode(digest_b64)
+    except (ValueError, TypeError):
+        return False
+
+    computed_digest = hashlib.pbkdf2_hmac(
+        "sha256",
+        password.encode("utf-8"),
+        salt,
+        iterations,
+    )
+    return hmac.compare_digest(computed_digest, expected_digest)
+
+
+def verify_user_password(user: User, password: str) -> bool:
+    if is_password_hash(user.password):
+        return verify_password(password, user.password)
+
+    # Legacy dev placeholders from older seeds.
+    if user.password in {"hashed_password_1", "hashed_password_2"}:
+        return password == "password123"
+
+    return hmac.compare_digest(user.password, password)
+
+
+def create_session_token(user_id: int) -> str:
+    payload = {
+        "uid": user_id,
+        "exp": int(time.time()) + AUTH_COOKIE_MAX_AGE_SECONDS,
+    }
+    payload_segment = _b64url_encode(json.dumps(payload, separators=(",", ":")).encode("utf-8"))
+    signature = hmac.new(
+        AUTH_SECRET.encode("utf-8"),
+        payload_segment.encode("utf-8"),
+        hashlib.sha256,
+    ).digest()
+    return f"{payload_segment}.{_b64url_encode(signature)}"
+
+
+def parse_session_token(token: str) -> Optional[int]:
+    try:
+        payload_segment, signature_segment = token.split(".", 1)
+    except ValueError:
+        return None
+
+    expected_signature = hmac.new(
+        AUTH_SECRET.encode("utf-8"),
+        payload_segment.encode("utf-8"),
+        hashlib.sha256,
+    ).digest()
+    signature = _b64url_decode(signature_segment)
+    if not hmac.compare_digest(signature, expected_signature):
+        return None
+
+    try:
+        payload = json.loads(_b64url_decode(payload_segment).decode("utf-8"))
+        user_id = int(payload["uid"])
+        expires_at = int(payload["exp"])
+    except (KeyError, ValueError, TypeError, json.JSONDecodeError):
+        return None
+
+    if user_id <= 0 or expires_at < int(time.time()):
+        return None
+
+    return user_id
+
+
+def set_auth_cookie(response: Response, user_id: int) -> None:
+    response.set_cookie(
+        key=AUTH_COOKIE_NAME,
+        value=create_session_token(user_id),
+        httponly=True,
+        secure=AUTH_COOKIE_SECURE,
+        samesite="lax",
+        max_age=AUTH_COOKIE_MAX_AGE_SECONDS,
+        path="/",
+    )
+
+
+def clear_auth_cookie(response: Response) -> None:
+    response.delete_cookie(
+        key=AUTH_COOKIE_NAME,
+        path="/",
+        httponly=True,
+        secure=AUTH_COOKIE_SECURE,
+        samesite="lax",
     )
 
 
@@ -124,6 +296,44 @@ def get_db():
         yield db
     finally:
         db.close()
+
+
+def get_current_user(
+    session_token: Optional[str] = Cookie(default=None, alias=AUTH_COOKIE_NAME),
+    db: Session = Depends(get_db),
+) -> User:
+    if not session_token:
+        raise HTTPException(status_code=401, detail="Non connecté.")
+
+    user_id = parse_session_token(session_token)
+    if user_id is None:
+        raise HTTPException(status_code=401, detail="Non connecté.")
+
+    user = db.query(User).filter(User.id == user_id).first()
+    if user is None:
+        raise HTTPException(status_code=401, detail="Non connecté.")
+
+    return user
+
+
+def ensure_auth_compatibility(db: Session) -> None:
+    changed = False
+    users = db.query(User).all()
+    for user in users:
+        if is_password_hash(user.password):
+            continue
+
+        if user.password in {"hashed_password_1", "hashed_password_2"}:
+            user.password = hash_password("password123")
+            changed = True
+            continue
+
+        if user.password:
+            user.password = hash_password(user.password)
+            changed = True
+
+    if changed:
+        db.commit()
 
 # ── Seed data ─────────────────────────────────────────────────────────────────
 
@@ -214,7 +424,7 @@ def seed_database(db: Session, force: bool = False) -> None:
             nom="Dupont",
             prenom="Alice",
             email="alice@example.com",
-            password="hashed_password_1",
+            password=hash_password("password123"),
             premium=True,
             lessons_done=[lessons[1]],
         ),
@@ -223,7 +433,7 @@ def seed_database(db: Session, force: bool = False) -> None:
             nom="Martin",
             prenom="Bob",
             email="bob@example.com",
-            password="hashed_password_2",
+            password=hash_password("password123"),
             premium=False,
             lessons_done=[],
         ),
@@ -240,6 +450,7 @@ def on_startup() -> None:
     db = SessionLocal()
     try:
         seed_database(db)
+        ensure_auth_compatibility(db)
     finally:
         db.close()
 
@@ -249,6 +460,78 @@ def on_startup() -> None:
 @app.get("/")
 async def root() -> Dict[str, str]:
     return {"message": "Signy PIE API is running"}
+
+
+# ── Auth ──────────────────────────────────────────────────────────────────────
+
+@app.post("/auth/register", response_model=AuthUser, status_code=201)
+async def register(
+    payload: AuthRegisterCredentials,
+    response: Response,
+    db: Session = Depends(get_db),
+) -> AuthUser:
+    first_name = payload.firstName.strip()
+    last_name = payload.lastName.strip()
+    email = normalize_email(payload.email)
+    password = payload.password
+
+    if not first_name or not last_name or not email or not password:
+        raise HTTPException(status_code=400, detail="Tous les champs sont obligatoires.")
+    if not validate_email(email):
+        raise HTTPException(status_code=400, detail="Adresse email invalide.")
+    if len(password) < 8:
+        raise HTTPException(status_code=400, detail="Le mot de passe doit contenir au moins 8 caractères.")
+
+    existing_user = db.query(User).filter(User.email == email).first()
+    if existing_user is not None:
+        raise HTTPException(status_code=409, detail="Un compte existe déjà avec cet email.")
+
+    user = User(
+        nom=last_name,
+        prenom=first_name,
+        email=email,
+        password=hash_password(password),
+        premium=False,
+    )
+    db.add(user)
+    db.commit()
+    db.refresh(user)
+
+    set_auth_cookie(response, user.id)
+    return serialize_auth_user(user)
+
+
+@app.post("/auth/login", response_model=AuthUser)
+async def login(
+    payload: AuthLoginCredentials,
+    response: Response,
+    db: Session = Depends(get_db),
+) -> AuthUser:
+    email = normalize_email(payload.email)
+
+    user = db.query(User).filter(User.email == email).first()
+    if user is None or not verify_user_password(user, payload.password):
+        raise HTTPException(status_code=401, detail="Email ou mot de passe incorrect.")
+
+    if not is_password_hash(user.password):
+        user.password = hash_password(payload.password)
+        db.commit()
+        db.refresh(user)
+
+    set_auth_cookie(response, user.id)
+    return serialize_auth_user(user)
+
+
+@app.get("/auth/me", response_model=AuthUser)
+async def get_current_authenticated_user(current_user: User = Depends(get_current_user)) -> AuthUser:
+    return serialize_auth_user(current_user)
+
+
+@app.post("/auth/logout", status_code=204)
+async def logout(response: Response) -> Response:
+    clear_auth_cookie(response)
+    response.status_code = 204
+    return response
 
 
 # ── Users ─────────────────────────────────────────────────────────────────────
