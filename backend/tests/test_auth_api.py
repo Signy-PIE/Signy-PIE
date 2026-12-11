@@ -1,4 +1,4 @@
-from main import AUTH_COOKIE_NAME
+from configs.settings import AUTH_COOKIE_NAME
 
 
 def test_register_sets_cookie_and_returns_user(client):

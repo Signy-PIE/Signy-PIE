@@ -1,8 +1,6 @@
 from datetime import datetime
-from typing import List, Optional
 
 from pydantic import BaseModel
-
 
 # ── Word ──────────────────────────────────────────────────────────────────────
 
@@ -23,13 +21,13 @@ class WordDetail(BaseModel):
 class LessonListItem(BaseModel):
     id: int
     title: str
-    words: List[WordDetail]
+    words: list[WordDetail]
 
 
 class LessonDetail(LessonListItem):
     id: int
     title: str
-    words: List[WordDetail]
+    words: list[WordDetail]
 
 
 # ── User ──────────────────────────────────────────────────────────────────────
@@ -41,7 +39,7 @@ class UserListItem(BaseModel):
     email: str
     premium: bool
     creation_date: datetime
-    lessons_done: List[LessonListItem]
+    lessons_done: list[LessonListItem]
 
 
 class UserDetail(BaseModel):
@@ -51,7 +49,7 @@ class UserDetail(BaseModel):
     email: str
     premium: bool
     creation_date: datetime
-    lessons_done: List[LessonListItem]
+    lessons_done: list[LessonListItem]
 
 
 # ── Auth ─────────────────────────────────────────────────────────────────────
@@ -61,7 +59,7 @@ class AuthUser(BaseModel):
     email: str
     firstName: str
     lastName: str
-    avatarUrl: Optional[str] = None
+    avatarUrl: str | None = None
     provider: str = "email"
 
 
@@ -93,25 +91,25 @@ class VideoDetail(VideoListItem):
 class WordCorespondanceListItem(BaseModel):
     id: int
     label: str
-    words: List[int]
+    words: list[int]
 
 
 class WordCorespondanceDetail(BaseModel):
     id: int
     label: str
-    words: List[int]
-    matched_words: List[WordDetail] = []
+    words: list[int]
+    matched_words: list[WordDetail] = []
 
 
 # ── AI ────────────────────────────────────────────────────────────────────────
 
 class AIWordResponse(BaseModel):
     word: str
-    confidence: Optional[float] = None
+    confidence: float | None = None
     label: str
-    true_label: Optional[str] = None
-    matched_word_ids: List[int] = []
-    matched_words: List[str] = []
+    true_label: str | None = None
+    matched_word_ids: list[int] = []
+    matched_words: list[str] = []
     is_valid: bool = True
-    tested_word: Optional[str] = None
-    message: Optional[str] = None
+    tested_word: str | None = None
+    message: str | None = None

@@ -292,11 +292,20 @@ Signy-PIE/
 ├── docker-compose.yml          # PostgreSQL + Backend + pgAdmin
 ├── package.json                # Monorepo root
 ├── backend/
-│   ├── main.py                 # Application FastAPI, routes, seed
+│   ├── main.py                 # Démarrage FastAPI : CORS, seed, montage des routes
+│   ├── configs/
+│   │   ├── settings.py         # Variables d'environnement (CORS, auth)
+│   │   └── database.py         # Connexion DB (SQLite / PostgreSQL) et get_db
+│   ├── routes/                 # Un fichier par domaine : auth, users, lessons, words, videos...
+│   ├── services/
+│   │   ├── ai_service.py       # Chargement ONNX et prédiction
+│   │   ├── auth.py             # Mots de passe, sessions, utilisateur courant
+│   │   ├── correspondance.py   # Recherche signe → mots
+│   │   ├── seed.py             # Données de départ
+│   │   └── serializers.py      # Modèles SQLAlchemy → schémas Pydantic
 │   ├── models.py               # Modèles SQLAlchemy
 │   ├── schemas.py              # Schémas Pydantic
-│   ├── database.py             # Connexion DB (SQLite / PostgreSQL)
-│   ├── ai_service.py           # Chargement ONNX et prédiction
+│   ├── tests/                  # Tests pytest
 │   ├── P4-SC4L.onnx            # Modèle entraîné
 │   ├── model_meta.json         # Métadonnées du modèle (classes, dims)
 │   ├── requirements.txt
