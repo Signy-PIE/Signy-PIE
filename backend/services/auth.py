@@ -40,10 +40,6 @@ def _b64url_decode(value: str) -> bytes:
     return base64.urlsafe_b64decode(f"{value}{padding}")
 
 
-def is_password_hash(encoded: str) -> bool:
-    return encoded.startswith("pbkdf2_sha256$")
-
-
 def hash_password(password: str) -> str:
     salt = secrets.token_bytes(PASSWORD_SALT_BYTES)
     digest = hashlib.pbkdf2_hmac(
@@ -76,17 +72,6 @@ def verify_password(password: str, encoded: str) -> bool:
         iterations,
     )
     return hmac.compare_digest(computed_digest, expected_digest)
-
-
-def verify_user_password(user: User, password: str) -> bool:
-    if is_password_hash(user.password):
-        return verify_password(password, user.password)
-
-    # Legacy dev placeholders from older seeds.
-    if user.password in {"hashed_password_1", "hashed_password_2"}:
-        return password == "password123"
-
-    return hmac.compare_digest(user.password, password)
 
 
 def create_session_token(user_id: int) -> str:
@@ -169,23 +154,3 @@ def get_current_user(
         raise HTTPException(status_code=401, detail="Non connecté.")
 
     return user
-
-
-def ensure_auth_compatibility(db: Session) -> None:
-    changed = False
-    users = db.query(User).all()
-    for user in users:
-        if is_password_hash(user.password):
-            continue
-
-        if user.password in {"hashed_password_1", "hashed_password_2"}:
-            user.password = hash_password("password123")
-            changed = True
-            continue
-
-        if user.password:
-            user.password = hash_password(user.password)
-            changed = True
-
-    if changed:
-        db.commit()

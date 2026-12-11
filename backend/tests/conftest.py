@@ -13,7 +13,6 @@ if str(BACKEND_DIR) not in sys.path:
 
 from configs.database import Base, get_db
 from main import app
-from services.auth import ensure_auth_compatibility
 from services.seed import seed_database, sync_words
 
 
@@ -31,7 +30,6 @@ def session_factory():
     try:
         seed_database(db, force=True)
         sync_words(db)
-        ensure_auth_compatibility(db)
     finally:
         db.close()
 

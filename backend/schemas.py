@@ -88,12 +88,6 @@ class VideoDetail(VideoListItem):
 
 # ── Word Corespondance ────────────────────────────────────────────────────────
 
-class WordCorespondanceListItem(BaseModel):
-    id: int
-    label: str
-    words: list[int]
-
-
 class WordCorespondanceDetail(BaseModel):
     id: int
     label: str

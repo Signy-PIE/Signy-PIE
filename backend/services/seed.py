@@ -11,15 +11,6 @@ from services.words_data import WORDS
 def seed_database(db: Session, force: bool = False) -> None:
     age_corresp = db.query(WordGroup).filter(WordGroup.trueLabel == "age").first()
     bj_corresp = db.query(WordGroup).filter(WordGroup.trueLabel == "bonjour-merci").first()
-    if bj_corresp is None:
-        bj_corresp = (
-            db.query(WordGroup)
-            .filter(WordGroup.trueLabel == "bonjour/merci")
-            .first()
-        )
-        if bj_corresp is not None:
-            bj_corresp.trueLabel = "bonjour-merci"
-            db.commit()
     word_1 = db.query(Word).filter(Word.id == 1).first()
     has_all_corresp = db.query(WordGroup).count() >= 5
     is_aligned = (
@@ -51,14 +42,15 @@ def seed_database(db: Session, force: bool = False) -> None:
         WordGroup(id=6, trueLabel="prenom"),
     ])
 
-    # 2. Words of these groups. Their video comes from sync_words.
+    # 2. Words of these groups (sync_words adds the others)
+    urls = {entry["label"]: entry["video_url"] for entry in WORDS}
     db.add_all([
-        Word(id=1, word="Âge", video_url="/videos/age.mp4", group_id=1),
-        Word(id=2, word="Bonjour", video_url="/videos/bonjour.mp4", group_id=2),
-        Word(id=4, word="Habiter", video_url="/videos/habiter.mp4", group_id=4),
-        Word(id=5, word="Non", video_url="/videos/non.mp4", group_id=5),
-        Word(id=6, word="Prénom", video_url="/videos/prenom.mp4", group_id=6),
-        Word(id=7, word="Merci", video_url="/videos/merci.mp4", group_id=2),
+        Word(id=1, word="Âge", video_url=urls["Âge"], group_id=1),
+        Word(id=2, word="Bonjour", video_url=urls["Bonjour"], group_id=2),
+        Word(id=4, word="Habiter", video_url=urls["Habiter"], group_id=4),
+        Word(id=5, word="Non", video_url=urls["Non"], group_id=5),
+        Word(id=6, word="Prénom", video_url=urls["Prénom"], group_id=6),
+        Word(id=7, word="Merci", video_url=urls["Merci"], group_id=2),
     ])
 
     # 3. Lessons

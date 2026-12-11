@@ -2,25 +2,20 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from sqlalchemy import inspect
 
 from configs.database import Base, SessionLocal, engine
 from configs.settings import CORS_ORIGINS
 from routes import ai, auth, health, lessons, users, videos, word_corespondance, words
-from services.auth import ensure_auth_compatibility
 from services.seed import seed_database, sync_words
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    if inspect(engine).has_table("videos"):
-        raise RuntimeError("Old database schema: run `python migrate_schema.py` in backend/ first.")
     Base.metadata.create_all(bind=engine)
     db = SessionLocal()
     try:
         seed_database(db)
         sync_words(db)
-        ensure_auth_compatibility(db)
     finally:
         db.close()
     yield

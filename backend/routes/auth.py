@@ -8,11 +8,10 @@ from services.auth import (
     clear_auth_cookie,
     get_current_user,
     hash_password,
-    is_password_hash,
     normalize_email,
     set_auth_cookie,
     validate_email,
-    verify_user_password,
+    verify_password,
 )
 from services.serializers import serialize_auth_user
 
@@ -65,13 +64,8 @@ async def login(
     email = normalize_email(payload.email)
 
     user = db.query(User).filter(User.email == email).first()
-    if user is None or not verify_user_password(user, payload.password):
+    if user is None or not verify_password(payload.password, user.password):
         raise HTTPException(status_code=401, detail="Email ou mot de passe incorrect.")
-
-    if not is_password_hash(user.password):
-        user.password = hash_password(payload.password)
-        db.commit()
-        db.refresh(user)
 
     set_auth_cookie(response, user.id)
     return serialize_auth_user(user)

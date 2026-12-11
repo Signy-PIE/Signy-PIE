@@ -75,15 +75,6 @@ uvicorn main:app --reload --host 0.0.0.0 --port 8000
 
 Sans `DATABASE_URL`, le backend utilise SQLite (`backend/signy.db`). Les tables et données de seed sont créées automatiquement au démarrage.
 
-**Base créée avant le passage à 4 tables :** le backend refuse de démarrer tant qu'elle n'est pas migrée. Arrête le serveur, puis lance une seule fois :
-
-```sh
-cd backend && python migrate_schema.py                        # SQLite (une sauvegarde est créée à côté)
-docker compose run --rm backend python migrate_schema.py      # PostgreSQL via Docker
-```
-
-Comptes, progression, leçons et mots sont conservés. Pour PostgreSQL, fais une sauvegarde avant (`pg_dump`).
-
 ## Lancer le frontend en local
 
 ```sh
@@ -318,7 +309,6 @@ Signy-PIE/
 │   │   ├── seed.py             # Données de départ et ajout des mots
 │   │   ├── words_data.py       # Mots du lexique et liens vidéo
 │   │   └── serializers.py      # Modèles SQLAlchemy → schémas Pydantic
-│   ├── migrate_schema.py       # Migration unique vers le schéma à 4 tables
 │   ├── models.py               # Modèles SQLAlchemy
 │   ├── schemas.py              # Schémas Pydantic
 │   ├── tests/                  # Tests pytest
