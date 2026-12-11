@@ -10,7 +10,9 @@
       <div class="content-container">
         <div class="profile-authenticated">
           <p class="profile-email">{{ authStore.user.email }}</p>
-          <BigButton type="secondary" @click="handleLogout">Se déconnecter</BigButton>
+          <BigButton type="secondary" :disabled="authStore.isLoading" @click="handleLogout">
+            Se déconnecter
+          </BigButton>
         </div>
       </div>
     </template>
@@ -22,22 +24,47 @@
         <form class="signup-form" @submit.prevent="handleSubmit">
           <div class="field">
             <label for="firstName">Prénom</label>
-            <input id="firstName" v-model="form.firstName" type="text" required />
+            <input
+              id="firstName"
+              v-model="form.firstName"
+              type="text"
+              required
+              :disabled="authStore.isLoading"
+            />
           </div>
 
           <div class="field">
             <label for="lastName">Nom</label>
-            <input id="lastName" v-model="form.lastName" type="text" required />
+            <input
+              id="lastName"
+              v-model="form.lastName"
+              type="text"
+              required
+              :disabled="authStore.isLoading"
+            />
           </div>
 
           <div class="field">
             <label for="email">Email</label>
-            <input id="email" v-model="form.email" type="email" required />
+            <input
+              id="email"
+              v-model="form.email"
+              type="email"
+              required
+              :disabled="authStore.isLoading"
+            />
           </div>
 
           <div class="field">
             <label for="password">Mot de passe</label>
-            <input id="password" v-model="form.password" type="password" required minlength="8" />
+            <input
+              id="password"
+              v-model="form.password"
+              type="password"
+              required
+              minlength="8"
+              :disabled="authStore.isLoading"
+            />
           </div>
 
           <div class="field">
@@ -48,6 +75,7 @@
               type="password"
               required
               minlength="8"
+              :disabled="authStore.isLoading"
             />
           </div>
 
@@ -55,10 +83,12 @@
           <div v-if="successMessage" class="success-message">{{ successMessage }}</div>
           <div class="buttons">
             <!-- native-type="submit": the browser checks the fields, then the form calls handleSubmit -->
-            <BigButton type="primary" native-type="submit">
+            <BigButton type="primary" native-type="submit" :disabled="authStore.isLoading">
               {{ authStore.isLoading ? "Création..." : "Créer mon compte" }}
             </BigButton>
-            <BigButton type="secondary" @click="goToLogin">J'ai déjà un compte</BigButton>
+            <BigButton type="secondary" :disabled="authStore.isLoading" @click="goToLogin">
+              J'ai déjà un compte
+            </BigButton>
           </div>
         </form>
       </div>
@@ -87,6 +117,10 @@ const errorMessage = ref("")
 const successMessage = ref("")
 
 async function handleSubmit() {
+  if (authStore.isLoading) {
+    return
+  }
+
   successMessage.value = ""
 
   if (form.password !== form.confirmPassword) {
@@ -109,8 +143,16 @@ async function handleSubmit() {
 }
 
 async function handleLogout() {
-  await authStore.logout()
-  successMessage.value = "Vous êtes déconnecté."
+  errorMessage.value = ""
+  successMessage.value = ""
+
+  try {
+    await authStore.logout()
+    successMessage.value = "Vous êtes déconnecté."
+  } catch (error) {
+    errorMessage.value =
+      error instanceof Error ? error.message : "Impossible de se déconnecter pour le moment."
+  }
 }
 
 function goToLogin() {

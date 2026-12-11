@@ -34,10 +34,13 @@ export const useAuthStore = defineStore("auth", () => {
   }
 
   async function logout() {
+    isLoading.value = true
+
     try {
       await ApiClass.logout()
-    } finally {
       user.value = null
+    } finally {
+      isLoading.value = false
     }
   }
 

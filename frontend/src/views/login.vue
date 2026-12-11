@@ -9,22 +9,30 @@
       <form class="login-form" @submit.prevent="handleSubmit">
         <div class="field">
           <label for="email">Email</label>
-          <input id="email" v-model="email" type="email" required />
+          <input id="email" v-model="email" type="email" required :disabled="authStore.isLoading" />
         </div>
 
         <div class="field">
           <label for="password">Mot de passe</label>
-          <input id="password" v-model="password" type="password" required />
+          <input
+            id="password"
+            v-model="password"
+            type="password"
+            required
+            :disabled="authStore.isLoading"
+          />
         </div>
 
         <div v-if="errorMessage" class="error-message">{{ errorMessage }}</div>
 
         <div class="buttons">
           <!-- native-type="submit": the browser checks the fields, then the form calls handleSubmit -->
-          <BigButton type="primary" native-type="submit">
+          <BigButton type="primary" native-type="submit" :disabled="authStore.isLoading">
             {{ authStore.isLoading ? "Connexion..." : "Se connecter" }}
           </BigButton>
-          <BigButton type="secondary" @click="goToSignUp">Créer un compte</BigButton>
+          <BigButton type="secondary" :disabled="authStore.isLoading" @click="goToSignUp">
+            Créer un compte
+          </BigButton>
         </div>
       </form>
     </div>
@@ -33,11 +41,12 @@
 
 <script setup lang="ts">
 import { ref } from "vue"
-import { useRouter } from "vue-router"
+import { useRoute, useRouter } from "vue-router"
 import BigButton from "@/components/buttons/bigButton.vue"
 import TitleLogoBlock from "@/components/titleLogoBlock.vue"
 import { useAuthStore } from "@/stores/auth"
 
+const route = useRoute()
 const router = useRouter()
 const authStore = useAuthStore()
 
@@ -46,10 +55,21 @@ const password = ref("")
 const errorMessage = ref("")
 
 async function handleSubmit() {
+  if (authStore.isLoading) {
+    return
+  }
+
   errorMessage.value = ""
 
   try {
     await authStore.login({ email: email.value, password: password.value })
+
+    const redirect = route.query.redirect
+    if (typeof redirect === "string" && redirect.startsWith("/")) {
+      await router.push(redirect)
+      return
+    }
+
     await router.push({ name: "profile" })
   } catch (error) {
     errorMessage.value = error instanceof Error ? error.message : "Identifiants invalides."
