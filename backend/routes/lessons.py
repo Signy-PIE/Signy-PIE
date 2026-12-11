@@ -17,7 +17,7 @@ async def list_lessons(
 ) -> list[LessonListItem]:
     lessons = db.query(Lesson).order_by(Lesson.id).all()
 
-    return [serialize_lesson(l) for l in lessons]
+    return [serialize_lesson(l, db) for l in lessons]
 
 
 @router.get("/lessons/{lesson_id}", response_model=LessonDetail)
@@ -30,4 +30,4 @@ async def get_lesson(
     if lesson is None:
         raise HTTPException(status_code=404, detail="Lesson not found")
 
-    return serialize_lesson_detail(lesson)
+    return serialize_lesson_detail(lesson, db)

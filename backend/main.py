@@ -1,23 +1,25 @@
 from contextlib import asynccontextmanager
-from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.staticfiles import StaticFiles
+from sqlalchemy import inspect
 
 from configs.database import Base, SessionLocal, engine
 from configs.settings import CORS_ORIGINS
 from routes import ai, auth, health, lessons, users, videos, word_corespondance, words
 from services.auth import ensure_auth_compatibility
-from services.seed import seed_database
+from services.seed import seed_database, sync_words
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    if inspect(engine).has_table("videos"):
+        raise RuntimeError("Old database schema: run `python migrate_schema.py` in backend/ first.")
     Base.metadata.create_all(bind=engine)
     db = SessionLocal()
     try:
         seed_database(db)
+        sync_words(db)
         ensure_auth_compatibility(db)
     finally:
         db.close()
@@ -44,10 +46,3 @@ app.include_router(words.router)
 app.include_router(videos.router)
 app.include_router(word_corespondance.router)
 app.include_router(ai.router)
-
-# Must stay after the routers, otherwise it would catch /videos/{video_id}.
-app.mount(
-    "/videos",
-    StaticFiles(directory=str(Path(__file__).resolve().parent / "videos")),
-    name="videos",
-)

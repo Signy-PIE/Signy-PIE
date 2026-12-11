@@ -2,8 +2,8 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
-from configs.database import get_db
-from models import User
+from configs.database import get_by_ids, get_db
+from models import Lesson, User
 from schemas import UserDetail, UserListItem
 from services.serializers import serialize_lesson
 
@@ -21,7 +21,7 @@ async def list_users(db: Session = Depends(get_db)) -> list[UserListItem]:
             email=u.email,
             premium=u.premium,
             creation_date=u.creation_date,
-            lessons_done=[serialize_lesson(l) for l in u.lessons_done],
+            lessons_done=[serialize_lesson(l, db) for l in get_by_ids(db, Lesson, u.lessons_done)],
         )
         for u in users
     ]
@@ -40,5 +40,5 @@ async def get_user(user_id: int, db: Session = Depends(get_db)) -> UserDetail:
         email=user.email,
         premium=user.premium,
         creation_date=user.creation_date,
-        lessons_done=[serialize_lesson(l) for l in user.lessons_done],
+        lessons_done=[serialize_lesson(l, db) for l in get_by_ids(db, Lesson, user.lessons_done)],
     )

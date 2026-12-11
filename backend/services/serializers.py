@@ -1,6 +1,7 @@
 from sqlalchemy.orm import Session
 
-from models import Lesson, User, Video, Word, WordCorespondance
+from configs.database import get_by_ids
+from models import Lesson, User, Word, WordGroup
 from schemas import (
     AuthUser,
     LessonDetail,
@@ -12,36 +13,36 @@ from schemas import (
 
 
 def serialize_word(word: Word) -> WordDetail:
-    return WordDetail(id=word.id, string=word.string, video=word.video.url)
+    # Clients prefix `video` with the API base URL, so external videos go through our redirect.
+    return WordDetail(id=word.id, string=word.word, video=f"/videos/{word.id}.mp4")
 
 
-def serialize_lesson(lesson: Lesson) -> LessonListItem:
+def serialize_lesson(lesson: Lesson, db: Session) -> LessonListItem:
     return LessonListItem(
         id=lesson.id,
         title=lesson.title,
-        words=[serialize_word(word) for word in lesson.words],
+        words=[serialize_word(word) for word in get_by_ids(db, Word, lesson.words)],
     )
 
 
-def serialize_lesson_detail(lesson: Lesson) -> LessonDetail:
+def serialize_lesson_detail(lesson: Lesson, db: Session) -> LessonDetail:
     return LessonDetail(
         id=lesson.id,
         title=lesson.title,
-        words=[serialize_word(word) for word in lesson.words],
+        words=[serialize_word(word) for word in get_by_ids(db, Word, lesson.words)],
     )
 
 
-def serialize_video(video: Video) -> VideoDetail:
-    return VideoDetail(id=video.id, url=video.url)
+def serialize_video(word: Word) -> VideoDetail:
+    return VideoDetail(id=word.id, url=word.video_url)
 
 
-def serialize_corespondance(item: WordCorespondance, db: Session) -> WordCorespondanceDetail:
-    matched = item.get_words(db)
+def serialize_corespondance(item: WordGroup) -> WordCorespondanceDetail:
     return WordCorespondanceDetail(
         id=item.id,
-        label=item.label,
-        words=item.words,
-        matched_words=[serialize_word(w) for w in matched],
+        label=item.trueLabel,
+        words=[w.id for w in item.words],
+        matched_words=[serialize_word(w) for w in item.words],
     )
 
 

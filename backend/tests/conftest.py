@@ -14,11 +14,11 @@ if str(BACKEND_DIR) not in sys.path:
 from configs.database import Base, get_db
 from main import app
 from services.auth import ensure_auth_compatibility
-from services.seed import seed_database
+from services.seed import seed_database, sync_words
 
 
 @pytest.fixture()
-def client():
+def session_factory():
     engine = create_engine(
         "sqlite://",
         connect_args={"check_same_thread": False},
@@ -30,12 +30,24 @@ def client():
     db = TestingSessionLocal()
     try:
         seed_database(db, force=True)
+        sync_words(db)
         ensure_auth_compatibility(db)
     finally:
         db.close()
 
+    return TestingSessionLocal
+
+
+@pytest.fixture()
+def db(session_factory):
+    with session_factory() as session:
+        yield session
+
+
+@pytest.fixture()
+def client(session_factory):
     def override_get_db():
-        test_db = TestingSessionLocal()
+        test_db = session_factory()
         try:
             yield test_db
         finally:

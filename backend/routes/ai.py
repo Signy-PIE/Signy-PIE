@@ -31,7 +31,7 @@ async def interrogate_ai(
     Flow:
       1. Resolve the requested lesson word to its canonical model label.
       2. Predict a sign label from the uploaded keypoints.
-      3. Lookup the predicted label in 'word_corespondance'.
+      3. Lookup the predicted label in 'word_groups'.
       4. Verify whether the prediction matches the requested word's canonical label.
     """
     expected_word = expected_word.strip()
@@ -48,32 +48,28 @@ async def interrogate_ai(
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
-    # 3. Lookup in word_corespondance by predicted label
+    # 3. Lookup in word_groups by predicted label
     corresp = find_corespondance_by_label(db, prediction.word)
 
-    label = corresp.label if corresp else prediction.word
-    matched_word_ids = list(corresp.words) if (corresp and corresp.words) else []
+    label = corresp.trueLabel if corresp else prediction.word
 
     # 4. Retrieve matched words from words table
-    matched_words_db = (
-        corresp.get_words(db)
-        if corresp
-        else (db.query(Word).filter(Word.id.in_(matched_word_ids)).all() if matched_word_ids else [])
-    )
+    matched_words_db = corresp.words if corresp else []
+    matched_word_ids = [w.id for w in matched_words_db]
     # Direct fallback if corresp was None or returned no words: query Word table
     if not matched_words_db:
         norm_pred = normalize_label(prediction.word)
-        direct_matches = [w for w in db.query(Word).all() if normalize_label(w.string) == norm_pred]
+        direct_matches = [w for w in db.query(Word).all() if normalize_label(w.word) == norm_pred]
         if direct_matches:
             matched_words_db = direct_matches
             matched_word_ids = [w.id for w in direct_matches]
 
-    matched_strings = [w.string for w in matched_words_db] if matched_words_db else [prediction.word]
+    matched_strings = [w.word for w in matched_words_db] if matched_words_db else [prediction.word]
 
     tested_label = expected_word
 
     # 5. Verify the prediction against the requested word's canonical label.
-    expected_true_label = normalize_label(expected_corresp.label)
+    expected_true_label = normalize_label(expected_corresp.trueLabel)
     norm_matched = [normalize_label(s) for s in matched_strings]
     norm_label_parts = [normalize_label(p) for p in label.replace("_", "/").split("/")]
     norm_pred = normalize_label(prediction.word)
