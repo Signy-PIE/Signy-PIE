@@ -11,10 +11,10 @@ At inference time the client may send either:
 """
 from __future__ import annotations
 
-import json
 import io
-import os
+import json
 import logging
+import os
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -73,7 +73,7 @@ def _load_labels_from_meta(model_path: Path) -> list[str] | None:
 
     try:
         meta = json.loads(meta_path.read_text())
-    except Exception as exc:  # pragma: no cover - defensive fallback
+    except (OSError, ValueError) as exc:  # pragma: no cover - defensive fallback
         LOGGER.warning("Failed to read model metadata from %s: %s", meta_path, exc)
         return None
 
@@ -91,7 +91,7 @@ def _load_npy(data: bytes) -> np.ndarray | None:
         return None
     try:
         return np.load(io.BytesIO(data), allow_pickle=False)
-    except Exception:
+    except Exception:  # noqa: BLE001 - a corrupt upload can raise almost anything
         return None
 
 
@@ -126,6 +126,7 @@ class VideoWordPredictor:
                 str(self.model_path), providers=["CPUExecutionProvider"]
             )
         except Exception:
+            LOGGER.exception("Failed to load ONNX model %s, using stub predictions", self.model_path)
             return None
 
     def _expected_shape(self) -> tuple[int, int]:
