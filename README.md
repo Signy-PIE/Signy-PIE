@@ -9,7 +9,7 @@ L'application propose :
 - des leçons interactives pour progresser étape par étape,
 - une vidéo de démonstration LSF pour chaque mot,
 - un enregistrement vidéo in-app pour s'exercer,
-- une route IA qui analyse les keypoints MediaPipe et renvoie une prédiction,
+- une route IA qui analyse les points MediaPipe et renvoie une prédiction,
 - une validation automatique avec feedback (Bravo / Réessayez).
 
 ## Architecture
@@ -37,12 +37,12 @@ docker compose up --build
 
 Services exposés :
 
-| Service | URL |
-|---------|-----|
-| Backend FastAPI | http://localhost:8000 |
-| Swagger UI | http://localhost:8000/docs |
-| PostgreSQL | localhost:5432 |
-| pgAdmin | http://localhost:5050 |
+| Service         | URL                        |
+| --------------- | -------------------------- |
+| Backend FastAPI | http://localhost:8000      |
+| Swagger UI      | http://localhost:8000/docs |
+| PostgreSQL      | localhost:5432             |
+| pgAdmin         | http://localhost:5050      |
 
 ### Connexion pgAdmin
 
@@ -53,13 +53,13 @@ Ouvre http://localhost:5050 puis connecte-toi avec :
 
 Enregistre le serveur PostgreSQL (**Register → Server**) avec :
 
-| Champ | Valeur |
-|-------|--------|
-| Host | `db` *(nom du service Docker, pas `localhost`)* |
-| Port | `5432` |
-| Database | `signy` |
-| Username | `signy` |
-| Password | `signy` |
+| Champ    | Valeur                                          |
+| -------- | ----------------------------------------------- |
+| Host     | `db` _(nom du service Docker, pas `localhost`)_ |
+| Port     | `5432`                                          |
+| Database | `signy`                                         |
+| Username | `signy`                                         |
+| Password | `signy`                                         |
 
 ---
 
@@ -137,63 +137,64 @@ Base URL : `http://localhost:8000`
 
 #### Health
 
-| Méthode | Route | Description |
-|---------|-------|-------------|
-| `GET` | `/` | Vérification que l'API tourne |
+| Méthode | Route | Description                   |
+| ------- | ----- | ----------------------------- |
+| `GET`   | `/`   | Vérification que l'API tourne |
 
 #### Users
 
-| Méthode | Route | Description |
-|---------|-------|-------------|
-| `GET` | `/users` | Liste tous les utilisateurs |
-| `GET` | `/users/{user_id}` | Détail d'un utilisateur (avec `lessons_done`) |
+| Méthode | Route              | Description                                   |
+| ------- | ------------------ | --------------------------------------------- |
+| `GET`   | `/users`           | Liste tous les utilisateurs                   |
+| `GET`   | `/users/{user_id}` | Détail d'un utilisateur (avec `lessons_done`) |
 
 #### Lessons
 
-| Méthode | Route | Description |
-|---------|-------|-------------|
-| `GET` | `/lessons` | Liste toutes les leçons |
-| `GET` | `/lessons/{lesson_id}` | Détail d'une leçon (avec mots et vidéos) |
+| Méthode | Route                  | Description                              |
+| ------- | ---------------------- | ---------------------------------------- |
+| `GET`   | `/lessons`             | Liste toutes les leçons                  |
+| `GET`   | `/lessons/{lesson_id}` | Détail d'une leçon (avec mots et vidéos) |
 
 #### Words
 
-| Méthode | Route | Description |
-|---------|-------|-------------|
-| `GET` | `/words` | Liste tous les mots |
-| `GET` | `/words/{word_id}` | Détail d'un mot |
+| Méthode | Route              | Description         |
+| ------- | ------------------ | ------------------- |
+| `GET`   | `/words`           | Liste tous les mots |
+| `GET`   | `/words/{word_id}` | Détail d'un mot     |
 
 #### Videos
 
-| Méthode | Route | Description |
-|---------|-------|-------------|
-| `GET` | `/videos` | Liste toutes les vidéos |
-| `GET` | `/videos/{video_id}` | Détail d'une vidéo (`video_id` = ID du mot) |
-| `GET` | `/videos/{video_id}.mp4` | Redirige vers le fichier vidéo externe |
+| Méthode | Route                    | Description                                 |
+| ------- | ------------------------ | ------------------------------------------- |
+| `GET`   | `/videos`                | Liste toutes les vidéos                     |
+| `GET`   | `/videos/{video_id}`     | Détail d'une vidéo (`video_id` = ID du mot) |
+| `GET`   | `/videos/{video_id}.mp4` | Redirige vers le fichier vidéo externe      |
 
 #### Word Correspondance
 
-| Méthode | Route | Description |
-|---------|-------|-------------|
-| `GET` | `/word-corespondance` | Liste toutes les correspondances signe → mots |
-| `GET` | `/word-corespondance/{id}` | Détail d'une correspondance |
-| `GET` | `/word-corespondance/by-label/{label}` | Recherche par label du modèle |
+| Méthode | Route                                  | Description                                   |
+| ------- | -------------------------------------- | --------------------------------------------- |
+| `GET`   | `/word-corespondance`                  | Liste toutes les correspondances signe → mots |
+| `GET`   | `/word-corespondance/{id}`             | Détail d'une correspondance                   |
+| `GET`   | `/word-corespondance/by-label/{label}` | Recherche par label du modèle                 |
 
 #### IA
 
-| Méthode | Route | Description |
-|---------|-------|-------------|
-| `POST` | `/ai/interrogate` | Analyse un fichier `.npy` (keypoints MediaPipe) et valide le signe |
+| Méthode | Route             | Description                                          |
+| ------- | ----------------- | ---------------------------------------------------- |
+| `POST`  | `/ai/interrogate` | Analyse les points MediaPipe d'un signe et le valide |
 
 **Paramètres `POST /ai/interrogate` :**
 
-| Paramètre | Type | Description |
-|-----------|------|-------------|
-| `video` | `file` | Fichier `.npy` MediaPipe Holistic (shape `[T, 444]`) ou blob vidéo |
+| Paramètre       | Type            | Description                                                                               |
+| --------------- | --------------- | ----------------------------------------------------------------------------------------- |
+| `video`         | `file`          | Fichier JSON `{points, valid, fps}` (voir [Modèle IA](#modèle-ia)), 10 Mo maximum         |
 | `expected_word` | `string` (form) | Mot attendu dans la leçon (ex. `Bonjour`) ; le backend le résout vers son label canonique |
 
-Le backend recherche le mot dans `word_groups` avant de valider la prédiction. Ainsi, `Bonjour` et `Merci` sont tous deux associés au label modèle `bonjour-merci`, qui est comparé au label prédit.
+Le backend recherche le mot dans `word_groups` avant de valider la prédiction. Le modèle distingue `bonjour` et `merci`, mais les deux mots sont dans le groupe `bonjour-merci` : reconnaître l'un valide l'autre. Un enregistrement inexploitable (moins de 5 images, aucune main, épaules non visibles) renvoie `400` avec la raison dans `detail`, un fichier trop lourd `413`.
 
 **Réponse 200 :**
+
 ```json
 {
   "word": "age",
@@ -211,34 +212,38 @@ Le backend recherche le mot dans `word_groups` avant de valider la prédiction. 
 
 ## Modèle IA
 
-- **Fichier** : `backend/P4-SC4L.onnx`
-- **Métadonnées** : `backend/model_meta.json`
-- **Input** : keypoints MediaPipe Holistic, shape `[T, 444]`, rééchantillonnés à 60 frames
-- **Output** : logits sur 6 classes → softmax → label prédit
+- **Dossier** : `backend/ai_model/`, copié tel quel depuis le projet du modèle (seul un import change). Pour mettre à jour le modèle, remplacer ses fichiers.
+- **Modèle** : `export_modele/modele_tcn.onnx` ; labels et standardisation dans `export_modele/metadata.json`
+- **Prétraitement** : `pretraitement_video.py` découpe le geste, normalise les points par les épaules et les ramène à 90 images
+- **Sortie** : un signe parmi 78. Un signe inconnu reçoit quand même l'un de ces noms, et `confidence` n'est pas une probabilité fiable.
 
-**Classes du modèle** (ordre important, aligné avec les IDs en base) :
+**Capture (frontend)** : la caméra filme à 30 images par seconde. Chaque image est analysée par trois modèles MediaPipe (pose, mains, visage), chacun dans son propre web worker (`frontend/src/lib/landmarkWorker.ts`), pendant l'enregistrement. Les points sont assemblés dans `frontend/src/lib/landmarkExtractor.ts`. Un enregistrement dure 10 s au plus. Le JSON envoyé contient :
 
-| Index | Label modèle | Mot(s) | ID Word |
-|-------|-------------|--------|---------|
-| 0 | `age` | Âge | 1 |
-| 1 | `bonjour-merci` | Bonjour, Merci | 2, 7 |
-| 2 | `coiffeur` | *(aucun : pas de vidéo)* | — |
-| 3 | `habiter` | Habiter | 4 |
-| 4 | `non` | Non | 5 |
-| 5 | `prenom` | Prénom | 6 |
+- `points` : `(T, 96, 3)`, coordonnées x, y, z brutes de MediaPipe, `0, 0, 0` si le point est absent
+- `valid` : `(T, 96)`, booléens de présence
+- `fps` : nombre d'images réellement analysées par seconde
 
-La table `word_groups` fait le lien entre les labels prédits par le modèle et les mots de la base. Bonjour et Merci partagent le même signe et le label canonique `bonjour-merci`. Lors de l'analyse, le frontend transmet le mot de la leçon dans `expected_word` ; le backend résout ce mot vers son label canonique pour vérifier la prédiction.
+| Points | Contenu                                |
+| ------ | -------------------------------------- |
+| 0–20   | Main associée au poignet 15 de la pose |
+| 21–41  | Main associée au poignet 16 de la pose |
+| 42–74  | Pose (33 points)                       |
+| 75–95  | Visage (21 points)                     |
+
+Un ordre différent ne provoque pas d'erreur, seulement de mauvaises prédictions. Les modèles `pose.task`, `hand.task` et `face.task` de `frontend/public/mediapipe/models/` doivent rester ceux de l'entraînement.
+
+La table `word_groups` fait le lien entre les signes prédits par le modèle et les mots de la base. Bonjour et Merci partagent le même signe et le groupe `bonjour-merci`. Lors de l'analyse, le frontend transmet le mot de la leçon dans `expected_word` ; le backend résout ce mot vers son label canonique pour vérifier la prédiction.
 
 ---
 
 ## Base de données
 
-| Table | Colonnes |
-|-------|----------|
-| `users` | `id`, `nom`, `prenom`, `email`, `password`, `lessons_done` (int[]), `creation_date`, `premium` |
-| `lessons` | `id`, `title`, `words` (int[]) |
-| `words` | `id`, `word`, `video_url`, `group_id` → `word_groups.id` |
-| `word_groups` | `id`, `trueLabel` |
+| Table         | Colonnes                                                                                       |
+| ------------- | ---------------------------------------------------------------------------------------------- |
+| `users`       | `id`, `nom`, `prenom`, `email`, `password`, `lessons_done` (int[]), `creation_date`, `premium` |
+| `lessons`     | `id`, `title`, `words` (int[])                                                                 |
+| `words`       | `id`, `word`, `video_url`, `group_id` → `word_groups.id`                                       |
+| `word_groups` | `id`, `trueLabel`                                                                              |
 
 `group_id` est une clé étrangère : un mot appartient à un seul groupe, ou à aucun si le modèle IA ne le connaît pas.
 
@@ -252,41 +257,41 @@ Au démarrage, si la base est vide ou désalignée, elle est automatiquement peu
 
 **Mots (`words`) :**
 
-| ID | Mot |
-|----|-----|
-| 1 | Âge |
-| 2 | Bonjour |
-| 4 | Habiter |
-| 5 | Non |
-| 6 | Prénom |
-| 7 | Merci |
+| ID  | Mot     |
+| --- | ------- |
+| 1   | Âge     |
+| 2   | Bonjour |
+| 4   | Habiter |
+| 5   | Non     |
+| 6   | Prénom  |
+| 7   | Merci   |
 
-**Lexique :** à chaque démarrage, `sync_words` ajoute les mots manquants de `backend/services/words_data.py` et met à jour leurs vidéos, sans toucher aux comptes ni aux leçons. Pour ajouter un mot, il suffit de compléter cette liste. Les vidéos sont hébergées par LSF Dico et Elix ; l'API renvoie `/videos/{id}.mp4`, qui redirige vers le fichier externe. Le modèle IA ne reconnaît toujours que ses 6 classes.
+**Lexique :** à chaque démarrage, `sync_words` ajoute les mots manquants de `backend/services/words_data.py` et met à jour leurs vidéos, sans toucher aux comptes ni aux leçons. Pour ajouter un mot, il suffit de compléter cette liste. Les vidéos sont hébergées par LSF Dico et Elix ; l'API renvoie `/videos/{id}.mp4`, qui redirige vers le fichier externe.
 
 **Leçons :**
 
-| ID | Titre | Mots |
-|----|-------|------|
-| 1 | Les salutations | Bonjour, Merci |
-| 2 | Les bases | Habiter, Non |
-| 3 | Les expressions utiles | Âge, Prénom |
+| ID  | Titre                  | Mots           |
+| --- | ---------------------- | -------------- |
+| 1   | Les salutations        | Bonjour, Merci |
+| 2   | Les bases              | Habiter, Non   |
+| 3   | Les expressions utiles | Âge, Prénom    |
 
 **Groupes de mots (`word_groups`) :**
 
-| ID | trueLabel | Mots (IDs) |
-|----|-------|-------------|
-| 1 | `age` | [1] |
-| 2 | `bonjour-merci` | [2, 7] |
-| 4 | `habiter` | [4] |
-| 5 | `non` | [5] |
-| 6 | `prenom` | [6] |
+| ID  | trueLabel       | Mots (IDs) |
+| --- | --------------- | ---------- |
+| 1   | `age`           | [1]        |
+| 2   | `bonjour-merci` | [2, 7]     |
+| 4   | `habiter`       | [4]        |
+| 5   | `non`           | [5]        |
+| 6   | `prenom`        | [6]        |
 
 **Utilisateurs de test :**
 
-| Nom | Email | Premium | Leçons complétées |
-|-----|-------|---------|-------------------|
-| Alice Dupont | `alice@example.com` | ✅ | Les salutations |
-| Bob Martin | `bob@example.com` | ❌ | aucune |
+| Nom          | Email               | Premium | Leçons complétées |
+| ------------ | ------------------- | ------- | ----------------- |
+| Alice Dupont | `alice@example.com` | ✅      | Les salutations   |
+| Bob Martin   | `bob@example.com`   | ❌      | aucune            |
 
 ---
 
@@ -303,7 +308,7 @@ Signy-PIE/
 │   │   └── database.py         # Connexion DB (SQLite / PostgreSQL) et get_db
 │   ├── routes/                 # Un fichier par domaine : auth, users, lessons, words, videos...
 │   ├── services/
-│   │   ├── ai_service.py       # Chargement ONNX et prédiction
+│   │   ├── ai_service.py       # Lecture de la capture et prédiction
 │   │   ├── auth.py             # Mots de passe, sessions, utilisateur courant
 │   │   ├── correspondance.py   # Recherche signe → mots
 │   │   ├── seed.py             # Données de départ et ajout des mots
@@ -312,8 +317,7 @@ Signy-PIE/
 │   ├── models.py               # Modèles SQLAlchemy
 │   ├── schemas.py              # Schémas Pydantic
 │   ├── tests/                  # Tests pytest
-│   ├── P4-SC4L.onnx            # Modèle entraîné
-│   ├── model_meta.json         # Métadonnées du modèle (classes, dims)
+│   ├── ai_model/               # Modèle ONNX, métadonnées et prétraitement
 │   ├── requirements.txt
 │   └── Dockerfile
 └── frontend/
@@ -321,6 +325,7 @@ Signy-PIE/
     │   ├── views/              # Pages : home, lexique, profile
     │   ├── components/         # Composants réutilisables
     │   ├── api/api.ts          # Client HTTP vers le backend
+    │   ├── lib/                # Extraction des points MediaPipe
     │   ├── types/              # Types TypeScript
     │   └── router/             # Vue Router
     ├── vite.config.ts
@@ -331,14 +336,14 @@ Signy-PIE/
 
 ## Stack technique
 
-| Couche | Technologie |
-|--------|------------|
-| Frontend | Vue 3, Vite, TypeScript |
-| Backend | FastAPI, SQLAlchemy, Pydantic |
-| IA | ONNX Runtime, MediaPipe Holistic |
-| Base de données | PostgreSQL (prod) / SQLite (dev) |
-| DevOps | Docker, Docker Compose |
-| Admin DB | pgAdmin 4 |
+| Couche          | Technologie                                   |
+| --------------- | --------------------------------------------- |
+| Frontend        | Vue 3, Vite, TypeScript                       |
+| Backend         | FastAPI, SQLAlchemy, Pydantic                 |
+| IA              | ONNX Runtime, MediaPipe (pose, mains, visage) |
+| Base de données | PostgreSQL (prod) / SQLite (dev)              |
+| DevOps          | Docker, Docker Compose                        |
+| Admin DB        | pgAdmin 4                                     |
 
 ---
 

@@ -77,22 +77,27 @@ const isChecking = ref(false)
 const aiResult = ref<AIWordResponse | null>(null)
 const aiError = ref("")
 
-async function onRecordingReady(blob: Blob) {
-  const formData = new FormData()
-  formData.append("video", blob, "recording.npy")
+// The analysis takes a few seconds: its result is ignored once a new recording has started.
+let currentCapture: Promise<Blob> | null = null
 
+async function onRecordingReady(capture: Promise<Blob>) {
+  currentCapture = capture
   aiResult.value = null
   aiError.value = ""
   isChecking.value = true
   try {
-    aiResult.value = await ApiClass.tryWord(formData, props.word.string)
-    if (aiResult.value.is_valid) {
+    const formData = new FormData()
+    formData.append("video", await capture, "capture.json")
+    const result = await ApiClass.tryWord(formData, props.word.string)
+    if (capture !== currentCapture) return
+    aiResult.value = result
+    if (result.is_valid) {
       emit("validation-success")
     }
-  } catch {
-    aiError.value = "Impossible d'analyser l'enregistrement"
+  } catch (error) {
+    if (capture === currentCapture) aiError.value = (error as Error).message
   } finally {
-    isChecking.value = false
+    if (capture === currentCapture) isChecking.value = false
   }
 }
 
@@ -109,6 +114,8 @@ function cancelRecording() {
 }
 
 function startRecording() {
+  currentCapture = null
+  isChecking.value = false
   videoCardRef.value?.startRecording()
 }
 

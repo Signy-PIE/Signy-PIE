@@ -15,7 +15,7 @@
     max-height: 35px;
     height: 28px;
     width: 34px;
-    mask-image: url("@/assets/icons/logo.png");
+    mask-image: url("@/assets/icons/Logo.png");
     mask-size: cover;
     background-color: var(--color-lightpink);
   }
