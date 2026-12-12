@@ -7,7 +7,7 @@ from .pretraitement_video import pretraiter_points
 
 EXPORT = Path(__file__).resolve().parent / "export_modele"
 LABELS = json.loads((EXPORT / "metadata.json").read_text(encoding="utf-8"))["labels"]
-SESSION = ort.InferenceSession(EXPORT / "modele_tcn.onnx", providers=["CPUExecutionProvider"])
+SESSION = ort.InferenceSession(EXPORT / "P4-SC4L.onnx", providers=["CPUExecutionProvider"])
 
 
 def predire(points, valid, fps, top=3):

@@ -213,7 +213,7 @@ Le backend recherche le mot dans `word_groups` avant de valider la prédiction. 
 ## Modèle IA
 
 - **Dossier** : `backend/ai_model/`, copié tel quel depuis le projet du modèle (seul un import change). Pour mettre à jour le modèle, remplacer ses fichiers.
-- **Modèle** : `export_modele/modele_tcn.onnx` ; labels et standardisation dans `export_modele/metadata.json`
+- **Modèle** : `export_modele/P4-SC4L.onnx` ; labels et standardisation dans `export_modele/metadata.json`
 - **Prétraitement** : `pretraitement_video.py` découpe le geste, normalise les points par les épaules et les ramène à 90 images
 - **Sortie** : un signe parmi 78. Un signe inconnu reçoit quand même l'un de ces noms, et `confidence` n'est pas une probabilité fiable.
 
