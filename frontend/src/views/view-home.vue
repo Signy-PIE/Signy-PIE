@@ -28,25 +28,15 @@ import TitleLogoBlock from "@/components/titleLogoBlock.vue"
 import { ApiClass } from "@/api/api"
 import type { Lesson, LessonWithWords } from "@/types/lesson"
 
-// Placeholder lessons so the list doesn't look empty while only a couple of
-// real lessons exist in the backend. Negative ids keep them from ever
-// colliding with real lesson ids. Always locked since there's no content behind them.
-const placeholderLessons: Lesson[] = [
-  { id: -2, title: "Les couleurs", status: "locked" },
-  { id: -3, title: "Les nombres", status: "locked" },
-  { id: -4, title: "La famille", status: "locked" },
-]
-
 const fetchedLessons = ref<LessonWithWords[]>([])
 
-const lessons = computed<Lesson[]>(() => [
-  ...fetchedLessons.value.map((lesson) => ({
+const lessons = computed<Lesson[]>(() =>
+  fetchedLessons.value.map((lesson) => ({
     id: lesson.id,
     title: lesson.title,
     status: "unlocked" as const,
   })),
-  ...placeholderLessons,
-])
+)
 
 const selectedLesson = ref<number | null>(null)
 
