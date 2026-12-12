@@ -32,7 +32,7 @@ async def interrogate_ai(
 
     Flow:
       1. Resolve the requested lesson word to its canonical model label.
-      2. Predict a sign label from the uploaded keypoints.
+      2. Predict a sign label from the uploaded landmarks.
       3. Lookup the predicted label in 'word_groups'.
       4. Verify whether the prediction matches the requested word's canonical label.
     """
