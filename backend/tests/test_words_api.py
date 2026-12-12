@@ -24,5 +24,4 @@ def test_sync_words_keeps_ids_and_adds_no_duplicate(db):
     sync_words(db)
 
     assert {word.id: word.word for word in db.query(Word).all()} == before
-    assert before[2] == "Bonjour"
-    assert before[7] == "Merci"
+    assert set(before.values()) == {entry["label"] for entry in WORDS}

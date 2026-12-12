@@ -3,84 +3,97 @@ from sqlalchemy.orm import Session
 
 from configs.database import Base
 from models import Lesson, User, Word, WordGroup
-from services.auth import hash_password
-from services.correspondance import normalize_label
 from services.words_data import WORDS
+
+LESSONS = {
+    1: (
+        "Bonjour ! — Saluer et être poli",
+        ["bonjour", "salut", "au-revoir", "merci", "s-il-te-plait", "oui", "non"],
+    ),
+    2: (
+        "Bonjour ! — Gérer l'échange en LSF",
+        ["encore", "comprendre", "repeter", "lentement", "signer", "parler", "pardon"],
+    ),
+    3: (
+        "Moi, toi, nous — Pronoms et identité",
+        ["moi", "toi", "lui-elle", "nous", "vous", "nom", "prenom", "age"],
+    ),
+    4: (
+        "Moi, toi, nous — Personnes et présentation",
+        ["personne", "homme", "femme", "enfant", "etre", "s-appeler", "habiter", "venir"],
+    ),
+    5: (
+        "D'où viens-tu ? — Pays, villes et repères",
+        ["france", "ville", "pays", "ici", "la-bas", "ou", "chez", "maison"],
+    ),
+    6: (
+        "D'où viens-tu ? — Logement et déplacements",
+        ["appartement", "vivre", "habiter", "venir", "partir", "arriver", "paris"],
+    ),
+}
+
+# Declare only signs shared by multiple dictionary words.
+WORD_GROUPS = {
+    "bonjour/merci": ["bonjour", "merci"],
+}
 
 
 def seed_database(db: Session, force: bool = False) -> None:
-    age_corresp = db.query(WordGroup).filter(WordGroup.trueLabel == "age").first()
-    bj_corresp = db.query(WordGroup).filter(WordGroup.trueLabel == "bonjour-merci").first()
-    word_1 = db.query(Word).filter(Word.id == 1).first()
-    has_all_corresp = db.query(WordGroup).count() >= 5
-    is_aligned = (
-        age_corresp is not None
-        and bj_corresp is not None
-        and word_1 is not None
-        and normalize_label(word_1.word) == "age"
-        and word_1.group_id == age_corresp.id
-        and has_all_corresp
+    has_existing_data = any(
+        db.query(model).first() is not None
+        for model in (Lesson, Word, WordGroup, User)
     )
-
-    if not force and is_aligned:
+    if not force and has_existing_data:
+        sync_words(db)
+        sync_curriculum(db)
         return
 
-    # Clear previous seed data to ensure key alignment across all tables
+    # Clear previous seed data to ensure key alignment across all tables.
     db.query(Lesson).delete()
     db.query(Word).delete()
     db.query(WordGroup).delete()
     db.query(User).delete()
     db.commit()
 
-    # 1. Word groups of the lesson words (Bonjour and Merci share the same sign).
-    db.add_all([
-        WordGroup(id=1, trueLabel="age"),
-        WordGroup(id=2, trueLabel="bonjour-merci"),
-        WordGroup(id=4, trueLabel="habiter"),
-        WordGroup(id=5, trueLabel="non"),
-        WordGroup(id=6, trueLabel="prenom"),
-    ])
+    sync_words(db)
+    sync_curriculum(db)
 
-    # 2. Words of these groups (sync_words adds the others)
-    urls = {entry["label"]: entry["video_url"] for entry in WORDS}
-    db.add_all([
-        Word(id=1, word="Âge", video_url=urls["Âge"], group_id=1),
-        Word(id=2, word="Bonjour", video_url=urls["Bonjour"], group_id=2),
-        Word(id=4, word="Habiter", video_url=urls["Habiter"], group_id=4),
-        Word(id=5, word="Non", video_url=urls["Non"], group_id=5),
-        Word(id=6, word="Prénom", video_url=urls["Prénom"], group_id=6),
-        Word(id=7, word="Merci", video_url=urls["Merci"], group_id=2),
-    ])
 
-    # 3. Lessons
-    db.add_all([
-        Lesson(id=1, title="Les salutations", words=[2, 7]),
-        Lesson(id=2, title="Les bases", words=[4, 5]),
-        Lesson(id=3, title="Les expressions utiles", words=[1, 6]),
-    ])
+def sync_curriculum(db: Session) -> None:
+    dictionary = {entry["id"]: entry for entry in WORDS}
+    words = {word.word: word for word in db.query(Word).all()}
+    groups = {group.trueLabel: group for group in db.query(WordGroup).all()}
 
-    # 4. Users
-    users = {
-        1: User(
-            id=1,
-            nom="Dupont",
-            prenom="Alice",
-            email="alice@example.com",
-            password=hash_password("password123"),
-            premium=True,
-            lessons_done=[1],
-        ),
-        2: User(
-            id=2,
-            nom="Martin",
-            prenom="Bob",
-            email="bob@example.com",
-            password=hash_password("password123"),
-            premium=False,
-            lessons_done=[],
-        ),
-    }
-    db.add_all(users.values())
+    for group in groups.values():
+        if group.trueLabel not in WORD_GROUPS:
+            for word in group.words:
+                word.group_id = None
+            db.delete(group)
+    for word in words.values():
+        word.group_id = None
+    db.flush()
+
+    groups = {group.trueLabel: group for group in db.query(WordGroup).all()}
+    for label in WORD_GROUPS:
+        if label not in groups:
+            group = WordGroup(trueLabel=label)
+            db.add(group)
+            groups[label] = group
+    db.flush()
+
+    for group_label, word_ids in WORD_GROUPS.items():
+        for word_id in word_ids:
+            word = words[dictionary[word_id]["label"]]
+            word.group_id = groups[group_label].id
+
+    for lesson_id, (title, word_ids) in LESSONS.items():
+        lesson = db.get(Lesson, lesson_id)
+        if lesson is None:
+            lesson = Lesson(id=lesson_id, title=title, words=[])
+            db.add(lesson)
+        lesson.title = title
+        lesson.words = [words[dictionary[word_id]["label"]].id for word_id in word_ids]
+
     db.commit()
 
 

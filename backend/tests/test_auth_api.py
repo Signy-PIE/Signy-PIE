@@ -1,6 +1,20 @@
 from configs.settings import AUTH_COOKIE_NAME
 
 
+def register_user(client, email="alice@example.com"):
+    response = client.post(
+        "/auth/register",
+        json={
+            "firstName": "Alice",
+            "lastName": "Dupont",
+            "email": email,
+            "password": "password123",
+        },
+    )
+    assert response.status_code == 201
+    return response.json()
+
+
 def test_register_sets_cookie_and_returns_user(client):
     payload = {
         "firstName": "Jean",
@@ -21,6 +35,7 @@ def test_register_sets_cookie_and_returns_user(client):
 
 
 def test_register_rejects_duplicate_email(client):
+    register_user(client)
     payload = {
         "firstName": "Alice",
         "lastName": "Dupont",
@@ -35,6 +50,7 @@ def test_register_rejects_duplicate_email(client):
 
 
 def test_login_me_logout_flow(client):
+    register_user(client)
     login_response = client.post(
         "/auth/login",
         json={"email": "alice@example.com", "password": "password123"},
@@ -59,6 +75,7 @@ def test_login_me_logout_flow(client):
 
 
 def test_login_rejects_invalid_password(client):
+    register_user(client)
     response = client.post(
         "/auth/login",
         json={"email": "alice@example.com", "password": "wrong-password"},

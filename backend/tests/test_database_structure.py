@@ -7,19 +7,16 @@ from sqlalchemy.orm import Session
 
 from configs.database import engine
 from models import Lesson, User, Word, WordGroup
+from services.seed import WORD_GROUPS
+from services.words_data import WORDS
+
+WORD_LABELS_BY_ID = {entry["id"]: entry["label"] for entry in WORDS}
 
 COLUMNS = {
     "users": {"id", "nom", "prenom", "email", "password", "lessons_done", "creation_date", "premium"},
     "lessons": {"id", "title", "words"},
     "words": {"id", "word", "video_url", "group_id"},
     "word_groups": {"id", "trueLabel"},
-}
-GROUPS = {
-    "age": ["Âge"],
-    "bonjour-merci": ["Bonjour", "Merci"],
-    "habiter": ["Habiter"],
-    "non": ["Non"],
-    "prenom": ["Prénom"],
 }
 
 
@@ -59,10 +56,18 @@ def test_keys_and_unique_columns(any_db):
 
 
 def test_words_are_in_the_right_groups(any_db):
-    groups = {group.trueLabel: [word.word for word in group.words] for group in any_db.query(WordGroup)}
+    assert all(len(word_ids) >= 2 for word_ids in WORD_GROUPS.values())
 
-    assert {label: groups.get(label) for label in GROUPS} == GROUPS
-    assert [label for label, words in groups.items() if not words] == [], "groups without words"
+    groups = {
+        group.trueLabel: {word.word for word in group.words}
+        for group in any_db.query(WordGroup)
+    }
+    expected_groups = {
+        label: {WORD_LABELS_BY_ID[word_id] for word_id in word_ids}
+        for label, word_ids in WORD_GROUPS.items()
+    }
+
+    assert groups == expected_groups
 
 
 def test_every_reference_exists(any_db):
@@ -72,12 +77,11 @@ def test_every_reference_exists(any_db):
     lesson_ids = {lesson.id for lesson in lessons}
 
     assert [w.word for w in words.values() if w.group_id is not None and w.group_id not in group_ids] == []
-    # A lesson word without a group cannot be checked by the AI.
     assert [
         (lesson.title, word_id)
         for lesson in lessons
         for word_id in lesson.words
-        if word_id not in words or words[word_id].group_id is None
+        if word_id not in words
     ] == []
     assert [user.id for user in any_db.query(User) if not set(user.lessons_done) <= lesson_ids] == []
 
