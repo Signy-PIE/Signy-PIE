@@ -27,7 +27,7 @@ import InstallBanner from "./components/installBanner.vue"
   width: 43px;
   height: 35px;
   margin-top: 2vh;
-  mask-image: url("@/assets/icons/logo.png");
+  mask-image: url("@/assets/icons/Logo.png");
   mask-size: cover;
   background-color: var(--color-darkpurple);
 }

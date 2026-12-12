@@ -26,20 +26,16 @@
 </template>
 <script setup lang="ts">
 import { ref, onBeforeUnmount, watch } from "vue"
-import {
-  detectFrame,
-  FEATURE_SIZE,
-  normalizeSequence,
-  preloadHolisticExtractor,
-} from "@/lib/holisticExtractor"
-import { encodeNpyFloat32 } from "@/lib/npy"
+import { detectFrame, preloadLandmarkExtractor } from "@/lib/landmarkExtractor"
+import type { FrameLandmarks } from "@/lib/landmarkExtractor"
 
 const props = defineProps<{
   videoSrc?: string
 }>()
 
 const emit = defineEmits<{
-  "recording-ready": [blob: Blob]
+  // Pending while the last images are analyzed.
+  "recording-ready": [capture: Promise<Blob>]
 }>()
 
 const cameraVideo = ref<HTMLVideoElement | null>(null)
@@ -50,12 +46,14 @@ const errorMessage = ref("")
 const aspectRatio = ref("1 / 1")
 let stream: MediaStream | null = null
 
-// Frames are captured at ~15fps by extracting MediaPipe Holistic keypoints
-// live off the camera feed, instead of encoding a video file — the backend
-// AI model expects a keypoint sequence, not raw video.
-const CAPTURE_INTERVAL_MS = 1000 / 15
-let capturedFrames: Float32Array[] = []
-let captureTimer: ReturnType<typeof setTimeout> | null = null
+// The AI model expects MediaPipe landmarks, not raw video, and learned from 30fps videos.
+// Every camera image is kept, and analyzed in the background while the recording goes on.
+const CAMERA_FPS = 30
+// Images waiting for their analysis stay in memory, so the recording has a maximum length.
+const MAX_FRAMES = 10 * CAMERA_FPS
+type CapturedFrame = { timestampMs: number; landmarks: Promise<FrameLandmarks> }
+let capturedFrames: CapturedFrame[] = []
+const frameCanvas = new OffscreenCanvas(1, 1)
 
 function onSourceLoaded() {
   if (sourceVideo.value) {
@@ -75,7 +73,9 @@ watch(
 
 async function activateCamera(): Promise<boolean> {
   try {
-    stream = await navigator.mediaDevices.getUserMedia({ video: true })
+    stream = await navigator.mediaDevices.getUserMedia({
+      video: { frameRate: { ideal: CAMERA_FPS } },
+    })
     if (cameraVideo.value) {
       cameraVideo.value.srcObject = stream
     }
@@ -83,7 +83,7 @@ async function activateCamera(): Promise<boolean> {
     errorMessage.value = ""
     // Warm up the landmarker now so the first recording isn't stalled
     // waiting for the WASM runtime + model to load.
-    preloadHolisticExtractor()
+    preloadLandmarkExtractor()
     return true
   } catch {
     errorMessage.value = "Accès à la caméra refusé"
@@ -92,12 +92,7 @@ async function activateCamera(): Promise<boolean> {
 }
 
 function cancelRecording() {
-  if (!isRecording.value) return
   isRecording.value = false
-  if (captureTimer) {
-    clearTimeout(captureTimer)
-    captureTimer = null
-  }
   capturedFrames = []
 }
 
@@ -108,39 +103,55 @@ function stopCamera() {
   cameraActive.value = false
 }
 
-async function captureTick() {
-  if (!isRecording.value || !cameraVideo.value) return
-  const features = await detectFrame(cameraVideo.value, performance.now())
-  capturedFrames.push(features)
-  if (isRecording.value) {
-    captureTimer = setTimeout(captureTick, CAPTURE_INTERVAL_MS)
+function captureFrame(timestampMs: number) {
+  const video = cameraVideo.value
+  const context = frameCanvas.getContext("2d")
+  if (!isRecording.value || !video || !context) return
+  if (capturedFrames.length === MAX_FRAMES) {
+    errorMessage.value = "Durée maximale atteinte"
+    return
   }
+  video.requestVideoFrameCallback(captureFrame)
+
+  frameCanvas.width = video.videoWidth
+  frameCanvas.height = video.videoHeight
+  context.drawImage(video, 0, 0)
+  const landmarks = detectFrame(frameCanvas.transferToImageBitmap(), timestampMs)
+  capturedFrames.push({ timestampMs, landmarks })
 }
 
 function startRecording() {
   if (!stream || isRecording.value) return
   capturedFrames = []
+  errorMessage.value = ""
   isRecording.value = true
-  captureTick()
+  cameraVideo.value?.requestVideoFrameCallback(captureFrame)
 }
 
 function stopRecording() {
   if (!isRecording.value) return
   isRecording.value = false
-  if (captureTimer) {
-    clearTimeout(captureTimer)
-    captureTimer = null
+  errorMessage.value = ""
+
+  if (capturedFrames.length < 2) {
+    errorMessage.value = "Enregistrement trop court, réessaie"
+    return
   }
+  emit("recording-ready", buildCapture(capturedFrames))
+}
 
-  const frameCount = capturedFrames.length
-  if (frameCount === 0) return
-
-  const flattened = new Float32Array(frameCount * FEATURE_SIZE)
-  capturedFrames.forEach((frame, i) => flattened.set(frame, i * FEATURE_SIZE))
-
-  normalizeSequence(flattened, frameCount)
-
-  emit("recording-ready", encodeNpyFloat32(flattened, [frameCount, FEATURE_SIZE]))
+async function buildCapture(captured: CapturedFrame[]): Promise<Blob> {
+  const frames = await Promise.all(captured.map((frame) => frame.landmarks)).catch((error) => {
+    console.error("Landmark extraction failed:", error)
+    throw new Error("Impossible d'analyser l'enregistrement")
+  })
+  const durationMs = captured[captured.length - 1]!.timestampMs - captured[0]!.timestampMs
+  const capture = {
+    points: frames.map((frame) => frame.points),
+    valid: frames.map((frame) => frame.valid),
+    fps: ((frames.length - 1) * 1000) / durationMs,
+  }
+  return new Blob([JSON.stringify(capture)], { type: "application/json" })
 }
 
 onBeforeUnmount(stopCamera)

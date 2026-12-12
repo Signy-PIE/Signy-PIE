@@ -32,8 +32,7 @@ def seed_database(db: Session, force: bool = False) -> None:
     db.query(User).delete()
     db.commit()
 
-    # 1. Word groups: one per sign known by the AI model (Bonjour and Merci share the same sign).
-    # The model also knows "coiffeur" (ID 3), left out because it has no video.
+    # 1. Word groups of the lesson words (Bonjour and Merci share the same sign).
     db.add_all([
         WordGroup(id=1, trueLabel="age"),
         WordGroup(id=2, trueLabel="bonjour-merci"),

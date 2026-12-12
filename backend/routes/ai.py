@@ -7,6 +7,9 @@ from schemas import AIWordResponse
 from services.ai_service import VideoWordPredictor
 from services.correspondance import find_corespondance_by_label, normalize_label
 
+# About one minute of capture at 30 frames per second.
+MAX_CAPTURE_BYTES = 10 * 1024 * 1024
+
 predictor = VideoWordPredictor()
 
 router = APIRouter()
@@ -17,9 +20,8 @@ async def interrogate_ai(
     video: UploadFile = File(
         ...,
         description=(
-            "Either a NumPy .npy file of MediaPipe keypoints (shape [T, F]) "
-            "or a raw video blob. The .npy format is strongly preferred as it "
-            "maps directly to what the model was trained on."
+            "JSON file with the raw MediaPipe landmarks of one sign: "
+            "`points` (T, 96, 3), `valid` (T, 96) and `fps`."
         ),
     ),
     expected_word: str = Form(...),
@@ -30,7 +32,7 @@ async def interrogate_ai(
 
     Flow:
       1. Resolve the requested lesson word to its canonical model label.
-      2. Predict a sign label from the uploaded keypoints.
+      2. Predict a sign label from the uploaded landmarks.
       3. Lookup the predicted label in 'word_groups'.
       4. Verify whether the prediction matches the requested word's canonical label.
     """
@@ -42,7 +44,9 @@ async def interrogate_ai(
             detail=f"No correspondance found for expected word '{expected_word}'",
         )
 
-    payload = await video.read()
+    payload = await video.read(MAX_CAPTURE_BYTES + 1)
+    if len(payload) > MAX_CAPTURE_BYTES:
+        raise HTTPException(status_code=413, detail="Enregistrement trop long")
     try:
         prediction = predictor.predict(payload)
     except ValueError as exc:

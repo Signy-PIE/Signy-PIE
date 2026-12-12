@@ -53,9 +53,13 @@ class API {
     const response = await fetch(`${this.baseUrl}/ai/interrogate`, {
       method: "POST",
       body: video,
-    })
-    if (!response.ok) {
-      throw new Error(`Failed to try word: ${response.statusText}`)
+    }).catch(() => null)
+    if (!response?.ok) {
+      // Shown to the user: the backend gives the reason in `detail` (no hand detected...).
+      const error = await response?.json().catch(() => null)
+      throw new Error(
+        typeof error?.detail === "string" ? error.detail : "Impossible d'analyser l'enregistrement",
+      )
     }
     return response.json()
   }
