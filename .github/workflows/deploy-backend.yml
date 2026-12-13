@@ -1,0 +1,61 @@
+name: Deploy backend
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag to deploy, or main for the latest main branch
+        required: false
+        default: main
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'release' && !github.event.release.prerelease && startsWith(github.event.release.tag_name, 'v'))
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate deployment ref
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          TARGET_REF: ${{ github.event.release.tag_name || github.event.inputs.tag || 'main' }}
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT_NAME" == "release" ]]; then
+            TAG_NAME="$RELEASE_TAG"
+            if [[ ! "$TAG_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              echo "::error::Release tag must match vX.X.X (for example v1.0.0)."
+              exit 1
+            fi
+          elif [[ "$TARGET_REF" != "main" && ! "$TARGET_REF" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Manual deployment target must be main or a vX.X.X tag."
+            exit 1
+          fi
+
+      - name: Deploy over SSH
+        uses: appleboy/ssh-action@v1.2.0
+        env:
+          TARGET_REF: ${{ github.event.release.tag_name || github.event.inputs.tag || 'main' }}
+        with:
+          host: ${{ secrets.VM_HOST }}
+          username: ${{ secrets.VM_USER }}
+          key: ${{ secrets.VM_SSH_KEY }}
+          envs: TARGET_REF
+          script: |
+            set -e
+            cd ~/signy-app
+            git fetch --all --tags
+            if [ "$TARGET_REF" = "main" ]; then
+              git checkout main
+              git pull origin main
+            else
+              git checkout "$TARGET_REF"
+            fi
+            docker compose --env-file backend/.env -f docker-compose.prod.yml up -d --build
+            docker image prune -f
