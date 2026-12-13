@@ -4,7 +4,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from configs.database import Base, SessionLocal, engine
-from configs.settings import CORS_ORIGINS
+from configs.settings import ALLOWED_ORIGINS
 from routes import ai, auth, health, lessons, users, videos, word_corespondance, words
 from services.seed import seed_database, sync_words
 
@@ -25,7 +25,7 @@ app = FastAPI(title="Signy PIE API", version="1.0.0", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=CORS_ORIGINS,
+    allow_origins=ALLOWED_ORIGINS,
     allow_origin_regex=r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$",
     allow_credentials=True,
     allow_methods=["*"],

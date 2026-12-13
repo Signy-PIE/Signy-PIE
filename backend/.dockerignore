@@ -5,3 +5,10 @@ backend/venv
 **/*.pyc
 node_modules
 .git
+.github
+.env*
+**/.env*
+**/node_modules
+**/.venv
+*.db
+tests

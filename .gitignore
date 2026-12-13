@@ -3,6 +3,9 @@ __pycache__/
 *.db
 *.sqlite3
 .venv/
+.env
+.env.*
+!.env.example
 graphify-out
 .graphifyignore
 .claude
