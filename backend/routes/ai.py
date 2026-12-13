@@ -15,6 +15,10 @@ predictor = VideoWordPredictor()
 router = APIRouter()
 
 
+def normalize_sign_label(label: str) -> str:
+    return "".join(character for character in normalize_label(label) if character.isalnum())
+
+
 @router.post("/ai/interrogate", response_model=AIWordResponse)
 async def interrogate_ai(
     video: UploadFile = File(
@@ -30,18 +34,23 @@ async def interrogate_ai(
     """
     Predict the LSF sign from the uploaded file and verify against the tested lesson word.
 
-    Flow:
-      1. Resolve the requested lesson word to its canonical model label.
-      2. Predict a sign label from the uploaded landmarks.
-      3. Lookup the predicted label in 'word_groups'.
-      4. Verify whether the prediction matches the requested word's canonical label.
+    Resolve shared-sign groups when configured; otherwise compare directly with dictionary words.
     """
     expected_word = expected_word.strip()
     expected_corresp = find_corespondance_by_label(db, expected_word)
-    if expected_corresp is None:
+    all_words = db.query(Word).all()
+    expected_word_db = next(
+        (
+            word
+            for word in all_words
+            if normalize_sign_label(word.word) == normalize_sign_label(expected_word)
+        ),
+        None,
+    )
+    if expected_corresp is None and expected_word_db is None:
         raise HTTPException(
             status_code=404,
-            detail=f"No correspondance found for expected word '{expected_word}'",
+            detail=f"No word or correspondance found for expected word '{expected_word}'",
         )
 
     payload = await video.read(MAX_CAPTURE_BYTES + 1)
@@ -60,10 +69,11 @@ async def interrogate_ai(
     # 4. Retrieve matched words from words table
     matched_words_db = corresp.words if corresp else []
     matched_word_ids = [w.id for w in matched_words_db]
-    # Direct fallback if corresp was None or returned no words: query Word table
     if not matched_words_db:
-        norm_pred = normalize_label(prediction.word)
-        direct_matches = [w for w in db.query(Word).all() if normalize_label(w.word) == norm_pred]
+        norm_pred = normalize_sign_label(prediction.word)
+        direct_matches = [
+            word for word in all_words if normalize_sign_label(word.word) == norm_pred
+        ]
         if direct_matches:
             matched_words_db = direct_matches
             matched_word_ids = [w.id for w in direct_matches]
@@ -73,13 +83,23 @@ async def interrogate_ai(
     tested_label = expected_word
 
     # 5. Verify the prediction against the requested word's canonical label.
-    expected_true_label = normalize_label(expected_corresp.trueLabel)
-    norm_matched = [normalize_label(s) for s in matched_strings]
-    norm_label_parts = [normalize_label(p) for p in label.replace("_", "/").split("/")]
-    norm_pred = normalize_label(prediction.word)
-    norm_target = normalize_label(tested_label)
+    if expected_corresp is not None:
+        expected_true_label = normalize_sign_label(expected_corresp.trueLabel)
+    elif expected_word_db is not None:
+        expected_true_label = normalize_sign_label(expected_word_db.word)
+    else:
+        raise HTTPException(
+            status_code=404,
+            detail=f"No word or correspondance found for expected word '{expected_word}'",
+        )
+    norm_matched = [normalize_sign_label(value) for value in matched_strings]
+    norm_label_parts = [
+        normalize_sign_label(part) for part in label.replace("_", "/").split("/")
+    ]
+    norm_pred = normalize_sign_label(prediction.word)
+    norm_target = normalize_sign_label(tested_label)
     is_valid = (
-        expected_true_label == normalize_label(label)
+        expected_true_label == normalize_sign_label(label)
         or norm_target in norm_matched
         or norm_target in norm_label_parts
         or norm_target == norm_pred

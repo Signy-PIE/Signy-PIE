@@ -38,7 +38,7 @@ class Word(Base):
     id = Column(Integer, primary_key=True, index=True)
     word = Column(String, nullable=False)
     video_url = Column(String, nullable=False)
-    # Empty for words the AI model does not know.
+    # Set only when the word belongs to a configured shared-sign group.
     group_id = Column(Integer, ForeignKey("word_groups.id"), index=True)
 
 

@@ -22,8 +22,25 @@ def interrogate(client, capture, expected_word="Bonjour"):
 def test_reference_capture(client, expected_word, is_valid):
     data = interrogate(client, CAPTURE, expected_word).json()
 
-    assert data["label"] == "bonjour-merci"
+    assert data["label"] == "bonjour/merci"
     assert data["is_valid"] is is_valid
+
+
+@pytest.mark.parametrize(("expected_word", "prediction"), [("Non", "non"), ("Au revoir", "au-revoir")])
+def test_singleton_words_are_validated_without_groups(client, monkeypatch, expected_word, prediction):
+    monkeypatch.setattr(
+        ai.predictor,
+        "predict",
+        lambda _: PredictionResult(prediction, 0.9),
+    )
+
+    response = interrogate(client, b"", expected_word)
+    data = response.json()
+
+    assert response.status_code == 200
+    assert data["is_valid"] is True
+    assert data["matched_words"] == [expected_word]
+    assert len(data["matched_word_ids"]) == 1
 
 
 @pytest.mark.parametrize("capture", [
@@ -50,7 +67,7 @@ def test_lesson_words_accept_only_their_own_sign(client, monkeypatch):
         "Âge": {"age"}, "Bonjour": {"bonjour", "merci"}, "Merci": {"bonjour", "merci"},
         "Habiter": {"habiter"}, "Non": {"non"}, "Prénom": {"prenom"},
     }
-    # "au-revoir" is known by the model but has no group in a new database.
+    # Singleton model labels are resolved directly to dictionary words.
     labels = set().union(*signs.values(), {"au-revoir"})
     for word, expected in signs.items():
         accepted = set()

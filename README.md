@@ -245,7 +245,7 @@ La table `word_groups` fait le lien entre les signes prédits par le modèle et 
 | `words`       | `id`, `word`, `video_url`, `group_id` → `word_groups.id`                                       |
 | `word_groups` | `id`, `trueLabel`                                                                              |
 
-`group_id` est une clé étrangère : un mot appartient à un seul groupe, ou à aucun si le modèle IA ne le connaît pas.
+`group_id` est une clé étrangère : un mot appartient à un seul groupe partagé, ou à aucun s'il est seul.
 
 Les `int[]` contiennent des IDs. SQLite n'ayant pas de type tableau, ils y sont stockés en JSON. La base ne vérifie pas que ces IDs existent : en supprimant une leçon ou un mot, retire aussi son ID des listes.
 
@@ -253,45 +253,26 @@ Les `int[]` contiennent des IDs. SQLite n'ayant pas de type tableau, ils y sont 
 
 ## Données de seed
 
-Au démarrage, si la base est vide ou désalignée, elle est automatiquement peuplée avec :
+Le seeding est exécuté automatiquement au démarrage de l'API, après la création des tables. `sync_words` synchronise les mots depuis `backend/services/words_data.py`; leurs IDs sont générés par la base et ne sont pas définis dans le seed. `seed_database` synchronise les leçons déclarées dans `LESSONS` et les groupes de plusieurs mots déclarés dans `WORD_GROUPS`. Les groupes non déclarés sont retirés, les comptes existants sont conservés lors d'une synchronisation normale et aucun compte de démonstration n'est créé.
 
-**Mots (`words`) :**
-
-| ID  | Mot     |
-| --- | ------- |
-| 1   | Âge     |
-| 2   | Bonjour |
-| 4   | Habiter |
-| 5   | Non     |
-| 6   | Prénom  |
-| 7   | Merci   |
-
-**Lexique :** à chaque démarrage, `sync_words` ajoute les mots manquants de `backend/services/words_data.py` et met à jour leurs vidéos, sans toucher aux comptes ni aux leçons. Pour ajouter un mot, il suffit de compléter cette liste. Les vidéos sont hébergées par LSF Dico et Elix ; l'API renvoie `/videos/{id}.mp4`, qui redirige vers le fichier externe.
+Les mots seuls n'ont pas de groupe et sont évalués directement par l'API. Pour ajouter du vocabulaire, ajoutez le mot dans `WORDS`, puis son ID dans une leçon. Ajoutez-le à `WORD_GROUPS` seulement s'il partage le même signe qu'un autre mot. Les vidéos sont hébergées par LSF Dico et Elix ; l'API renvoie `/videos/{id}.mp4`, qui redirige vers le fichier externe.
 
 **Leçons :**
 
-| ID  | Titre                  | Mots           |
-| --- | ---------------------- | -------------- |
-| 1   | Les salutations        | Bonjour, Merci |
-| 2   | Les bases              | Habiter, Non   |
-| 3   | Les expressions utiles | Âge, Prénom    |
+| ID  | Titre                                           | Mots                                                                                          |
+| --- | ----------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| 1   | Bonjour ! — Saluer et être poli                | Bonjour, Salut, Au revoir, Merci, S'il te plaît, Oui, Non                                    |
+| 2   | Bonjour ! — Gérer l'échange en LSF              | Encore, Comprendre, Répéter, Lentement, Signer, Parler, Pardon                                |
+| 3   | Moi, toi, nous — Pronoms et identité            | Moi, Toi, Lui/Elle, Nous, Vous, Nom, Prénom, Âge                                              |
+| 4   | Moi, toi, nous — Personnes et présentation      | Personne, Homme, Femme, Enfant, Être, S'appeler, Habiter, Venir                               |
+| 5   | D'où viens-tu ? — Pays, villes et repères       | France, Ville, Pays, Ici, Là-bas, Où, Chez, Maison                                            |
+| 6   | D'où viens-tu ? — Logement et déplacements      | Appartement, Vivre, Habiter, Venir, Partir, Arriver, Paris                                   |
 
 **Groupes de mots (`word_groups`) :**
 
-| ID  | trueLabel       | Mots (IDs) |
-| --- | --------------- | ---------- |
-| 1   | `age`           | [1]        |
-| 2   | `bonjour-merci` | [2, 7]     |
-| 4   | `habiter`       | [4]        |
-| 5   | `non`           | [5]        |
-| 6   | `prenom`        | [6]        |
-
-**Utilisateurs de test :**
-
-| Nom          | Email               | Premium | Leçons complétées |
-| ------------ | ------------------- | ------- | ----------------- |
-| Alice Dupont | `alice@example.com` | ✅      | Les salutations   |
-| Bob Martin   | `bob@example.com`   | ❌      | aucune            |
+| trueLabel      | Mots           |
+| -------------- | -------------- |
+| `bonjour/merci` | Bonjour, Merci |
 
 ---
 
