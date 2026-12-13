@@ -21,7 +21,7 @@ services:
   # ── FastAPI backend ─────────────────────────────────────────────────────────
   backend:
     build:
-      context: ./backend
+      context: .
     restart: unless-stopped
     environment:
       DATABASE_URL: postgresql+psycopg2://signy:signy@db:5432/signy
@@ -33,7 +33,7 @@ services:
     volumes:
       # Bind-mount source for hot-reload during development.
       # Remove in production and let the image's COPY handle it.
-      - ./backend:/app
+      - .:/app
 
   # ── pgAdmin ─────────────────────────────────────────────────────────────────
   pgadmin:

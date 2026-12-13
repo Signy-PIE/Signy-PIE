@@ -32,6 +32,7 @@ Le frontend appelle le backend sur `http://localhost:8000`.
 ## Lancer le projet avec Docker (recommandé)
 
 ```sh
+cd backend
 docker compose up --build
 ```
 
@@ -118,13 +119,18 @@ npm run format    # Prettier
 # Backend (dans le venv)
 uvicorn main:app --reload --host 0.0.0.0 --port 8000
 
-# Docker
+```
+
+### Docker
+
+Depuis la racine du projet, place-toi dans `backend` une seule fois :
+
+```sh
+cd backend
 docker compose up --build   # Démarrer tous les services
 docker compose down         # Arrêter
 docker compose logs -f      # Logs en temps réel
-
-# Inspecter PostgreSQL directement
-docker compose exec db psql -U signy -d signy
+docker compose exec db psql -U signy -d signy  # Inspecter PostgreSQL
 ```
 
 ---
@@ -280,9 +286,9 @@ Les mots seuls n'ont pas de groupe et sont évalués directement par l'API. Pour
 
 ```text
 Signy-PIE/
-├── docker-compose.yml          # PostgreSQL + Backend + pgAdmin
 ├── package.json                # Monorepo root
 ├── backend/
+│   ├── docker-compose.yml      # PostgreSQL + Backend + pgAdmin
 │   ├── main.py                 # Démarrage FastAPI : CORS, seed, montage des routes
 │   ├── configs/
 │   │   ├── settings.py         # Variables d'environnement (CORS, auth)
