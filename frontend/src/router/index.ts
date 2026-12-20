@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory } from "vue-router"
+import { useAuthStore } from "@/stores/auth"
 
 const router = createRouter({
   history: createWebHistory(),
@@ -10,24 +11,47 @@ const router = createRouter({
     {
       path: "/home",
       name: "home",
-      component: () => import("../views/home.vue"),
+      component: () => import("../views/view-home.vue"),
     },
     {
       path: "/profile",
       name: "profile",
-      component: () => import("../views/profile.vue"),
+      component: () => import("../views/view-profile.vue"),
+    },
+    {
+      path: "/login",
+      name: "login",
+      component: () => import("../views/view-login.vue"),
+      meta: { guestOnly: true },
     },
     {
       path: "/lexique",
       name: "lexique",
-      component: () => import("../views/lexique.vue"),
+      component: () => import("../views/view-lexique.vue"),
     },
     {
       path: "/lesson/:lessonId",
       name: "lesson",
-      component: () => import("../views/lesson.vue"),
+      component: () => import("../views/view-lesson.vue"),
     },
   ],
+})
+
+router.beforeEach(async (to) => {
+  const authStore = useAuthStore()
+
+  // On first navigation, ask the backend who is logged in (session cookie)
+  if (!authStore.initialized) {
+    await authStore.initializeAuth()
+  }
+
+  if (to.meta.requiresAuth && !authStore.isAuthenticated) {
+    return { name: "login", query: { redirect: to.fullPath } }
+  }
+
+  if (to.meta.guestOnly && authStore.isAuthenticated) {
+    return { name: "profile" }
+  }
 })
 
 export default router

@@ -1,5 +1,11 @@
 <template>
-  <button class="button" :class="type" @click="props.onClick">
+  <button
+    class="button"
+    :class="{ [type]: true, disabled: props.disabled }"
+    :type="nativeType"
+    :disabled="props.disabled"
+    @click="props.onClick"
+  >
     <div
       v-if="props.icon"
       class="icon"
@@ -12,11 +18,17 @@
 const props = withDefaults(
   defineProps<{
     type: "primary" | "secondary"
+    // HTML type of the button. "button" by default so it never submits a form by accident;
+    // use native-type="submit" for a form's send button.
+    nativeType?: "button" | "submit"
     id?: string
     icon?: string
+    disabled?: boolean
     onClick?: () => void
   }>(),
   {
+    nativeType: "button",
+    disabled: false,
     onClick: () => undefined,
   },
 )
@@ -59,5 +71,11 @@ const props = withDefaults(
   .icon {
     background-color: var(--color-darkpurple);
   }
+}
+
+.button.disabled,
+.button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 </style>

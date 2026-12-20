@@ -4,12 +4,12 @@
     <div class="content">
       <RouterView />
     </div>
-    <Menu />
+    <ViewMenu />
     <InstallBanner />
   </div>
 </template>
 <script setup lang="ts">
-import Menu from "./views/menu.vue"
+import ViewMenu from "./views/view-menu.vue"
 import InstallBanner from "./components/installBanner.vue"
 </script>
 <style scoped>
@@ -27,7 +27,7 @@ import InstallBanner from "./components/installBanner.vue"
   width: 43px;
   height: 35px;
   margin-top: 2vh;
-  mask-image: url("@/assets/icons/logo.png");
+  mask-image: url("@/assets/icons/Logo.png");
   mask-size: cover;
   background-color: var(--color-darkpurple);
 }
